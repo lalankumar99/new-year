@@ -1,0 +1,93 @@
+{
+  "backgrounds": [
+    {
+      "id": "bg-royal-night",
+      "name": "Royal Gold Night",
+      "src": "/images/backgrounds/royal-night.webp",
+      "fallbackGradient": "linear-gradient(135deg, #09070d 0%, #241432 50%, #452809 100%)",
+      "accent": "#f59e0b"
+    },
+    {
+      "id": "bg-midnight-fireworks",
+      "name": "Midnight Fireworks",
+      "src": "/images/backgrounds/midnight-fireworks.webp",
+      "fallbackGradient": "linear-gradient(135deg, #050a18 0%, #1c103b 55%, #3b0d32 100%)",
+      "accent": "#ec4899"
+    },
+    {
+      "id": "bg-emerald-aurora",
+      "name": "Emerald Aurora",
+      "src": "/images/backgrounds/emerald-aurora.webp",
+      "fallbackGradient": "linear-gradient(135deg, #03110e 0%, #063b2d 50%, #1e293b 100%)",
+      "accent": "#10b981"
+    },
+    {
+      "id": "bg-crimson-celebration",
+      "name": "Crimson Spark",
+      "src": "/images/backgrounds/crimson-celebration.webp",
+      "fallbackGradient": "linear-gradient(135deg, #130408 0%, #3d0b1e 52%, #4a1f0a 100%)",
+      "accent": "#f43f5e"
+    },
+    {
+      "id": "bg-arctic-glow",
+      "name": "Arctic Platinum",
+      "src": "/images/backgrounds/arctic-glow.webp",
+      "fallbackGradient": "linear-gradient(135deg, #050b16 0%, #0f2547 52%, #1e1b4b 100%)",
+      "accent": "#38bdf8"
+    }
+  ],
+  "frames": [
+    {
+      "id": "frame-gold-border",
+      "name": "Gold Luxury Border",
+      "src": "/images/frames/gold-border.png",
+      "borderColor": "#f59e0b"
+    },
+    {
+      "id": "frame-neon-ring",
+      "name": "Neon Festival Frame",
+      "src": "/images/frames/neon-frame.png",
+      "borderColor": "#a855f7"
+    },
+    {
+      "id": "frame-minimal-white",
+      "name": "Minimal Glass Frame",
+      "src": "/images/frames/minimal-white.png",
+      "borderColor": "#e2e8f0"
+    }
+  ],
+  "stickers": [
+    { "id": "st-sparkle", "label": "Sparkles", "emoji": "✨", "src": "/images/stickers/sparkle.png" },
+    { "id": "st-fireworks", "label": "Fireworks", "emoji": "🎆", "src": "/images/stickers/fireworks.png" },
+    { "id": "st-party", "label": "Party", "emoji": "🎉", "src": "/images/stickers/party.png" },
+    { "id": "st-crown", "label": "Crown", "emoji": "👑", "src": "/images/stickers/crown.png" },
+    { "id": "st-diya", "label": "Lamp", "emoji": "🪔", "src": "/images/stickers/diya.png" },
+    { "id": "st-star", "label": "Gold Star", "emoji": "🌟", "src": "/images/stickers/star.png" }
+  ],
+  "cards": [
+    {
+      "id": "card-classic-gold",
+      "name": "Classic Gold Card",
+      "src": "/images/cards/classic-gold.webp",
+      "ratio": "1:1"
+    },
+    {
+      "id": "card-status-vertical",
+      "name": "WhatsApp Status 9:16",
+      "src": "/images/cards/status-vertical.webp",
+      "ratio": "9:16"
+    }
+  ],
+  "audio": [
+    {
+      "id": "audio-celebration",
+      "name": "Celebration Loop",
+      "src": "/audio/celebration.mp3"
+    },
+    {
+      "id": "audio-fireworks",
+      "name": "Fireworks Burst",
+      "src": "/audio/fireworks.mp3"
+    }
+  ]
+}
