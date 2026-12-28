@@ -3,6 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { Plus_Jakarta_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import { getThemeCssVars, getYearState } from "@/lib/yearEngine";
 import "./globals.css";
+import "@/styles/festive.css";
+
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
