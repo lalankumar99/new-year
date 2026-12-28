@@ -18,15 +18,48 @@ const notoDevanagari = Noto_Sans_Devanagari({
   display: "swap",
 });
 
+function getMetadataBase(): URL {
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "http://localhost:3000");
+
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL("http://localhost:3000");
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const state = getYearState();
+  const baseUrl = getMetadataBase();
 
   return {
+    metadataBase: baseUrl,
+    applicationName: `Happy New Year ${state.displayYear}`,
     title: {
       default: state.seoTitle,
       template: `%s | Happy New Year ${state.displayYear}`,
     },
     description: state.seoDescription,
+    manifest: "/manifest.json",
+    icons: {
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      shortcut: ["/icon.svg"],
+      apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: `New Year ${state.displayYear}`,
+    },
+    formatDetection: {
+      telephone: false,
+    },
     keywords: [
       `Happy New Year ${state.displayYear}`,
       `New Year ${state.displayYear} Wishes`,
@@ -38,18 +71,34 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title: state.seoTitle,
       description: state.seoDescription,
+      url: baseUrl.toString(),
       type: "website",
       locale: "en_IN",
       siteName: `Happy New Year ${state.displayYear}`,
+      images: [
+        {
+          url: "/api/og",
+          width: 1200,
+          height: 630,
+          alt: state.seoTitle,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: state.seoTitle,
       description: state.seoDescription,
+      images: ["/api/og"],
     },
     robots: {
       index: true,
       follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
     },
   };
 }
@@ -57,10 +106,15 @@ export async function generateMetadata(): Promise<Metadata> {
 export async function generateViewport(): Promise<Viewport> {
   const state = getYearState();
   return {
-    themeColor: state.theme.bg,
+    themeColor: [
+      { media: "(prefers-color-scheme: dark)", color: state.theme.bg },
+      { media: "(prefers-color-scheme: light)", color: state.theme.bg },
+    ],
+    colorScheme: "dark",
     width: "device-width",
     initialScale: 1,
     maximumScale: 5,
+    viewportFit: "cover",
   };
 }
 
@@ -72,14 +126,34 @@ export default function RootLayout({
   const state = getYearState();
   const themeVars = getThemeCssVars(state.theme) as CSSProperties;
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: `Happy New Year ${state.displayYear}`,
+    description: state.seoDescription,
+    applicationCategory: "LifestyleApplication",
+    operatingSystem: "All",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "INR",
+    },
+  };
+
   return (
     <html
       lang="en"
       style={themeVars}
-      className={`${plusJakarta.variable} ${notoDevanagari.variable}`}
+      className={`${plusJakarta.variable} ${notoDevanagari.variable} dark`}
       suppressHydrationWarning
     >
-      <body className="ambient-bg relative min-h-screen font-[family-name:var(--font-sans),var(--font-hindi),sans-serif] text-slate-100 antialiased">
+      <body className="ambient-bg relative min-h-screen font-[family-name:var(--font-sans),var(--font-hindi),sans-serif] text-slate-100 antialiased selection:bg-brand-primary selection:text-black">
+        {/* Structured SEO data for Google */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+
         {/* Pure CSS ultra-subtle grain overlay */}
         <div className="noise-overlay" aria-hidden="true" />
 
