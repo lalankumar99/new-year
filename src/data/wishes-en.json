@@ -1,0 +1,50 @@
+[
+  {
+    "id": "en-1",
+    "category": "classic",
+    "lang": "en",
+    "text": "May {year} bring endless joy, good health, peace of mind, and breakthroughs you have been working so hard for. Happy New Year!"
+  },
+  {
+    "id": "en-2",
+    "category": "classic",
+    "lang": "en",
+    "text": "Cheers to a brand new chapter in {year}! Leaving behind worries and stepping into brighter days, bigger dreams, and warm memories."
+  },
+  {
+    "id": "en-3",
+    "category": "friends",
+    "lang": "en",
+    "text": "Here is to another year of unstoppable laughs, wild plans, and real friendship. Wishing you an unforgettable {year}!"
+  },
+  {
+    "id": "en-4",
+    "category": "motivation",
+    "lang": "en",
+    "text": "{year} is 365 fresh chances to grow, build what matters, and become proud of how far you have come. Go make it yours!"
+  },
+  {
+    "id": "en-5",
+    "category": "family",
+    "lang": "en",
+    "text": "Warmest wishes to you and your entire family for a peaceful, prosperous, and laughter-filled New Year {year}."
+  },
+  {
+    "id": "en-6",
+    "category": "love",
+    "lang": "en",
+    "text": "Every year is better because I get to share it with you. Here is to our next beautiful adventure together in {year}!"
+  },
+  {
+    "id": "en-7",
+    "category": "short",
+    "lang": "en",
+    "text": "New year, fresh energy, bigger wins. Happy New Year {year}!"
+  },
+  {
+    "id": "en-8",
+    "category": "spiritual",
+    "lang": "en",
+    "text": "May grace, wisdom, and quiet strength guide every step you take throughout {year}. Wishing you a truly blessed New Year."
+  }
+]
