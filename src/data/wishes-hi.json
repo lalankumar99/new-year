@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hi-1",
+    "category": "classic",
+    "lang": "hi",
+    "text": "नया साल {year} आपके जीवन में सुख, शांति, समृद्धि और अनगिनत खुशियाँ लेकर आए। हर दिन एक नई उम्मीद और नई सफलता के साथ चमके।"
+  },
+  {
+    "id": "hi-2",
+    "category": "classic",
+    "lang": "hi",
+    "text": "बीते साल की मीठी यादों को संजोकर और नई उम्मीदों के साथ आइए स्वागत करें नव वर्ष {year} का। आपको और आपके पूरे परिवार को हार्दिक शुभकामनाएँ!"
+  },
+  {
+    "id": "hi-3",
+    "category": "friends",
+    "lang": "hinglish",
+    "text": "Naya saal {year} ho full dhamaka, har sapna ho tera poora aur har din ho mast. Dosti apni aise hi hamesha barkaraar rahe! Happy New Year!"
+  },
+  {
+    "id": "hi-4",
+    "category": "friends",
+    "lang": "hi",
+    "text": "सूरज की पहली किरण, खुशियों की नई सौगात, दोस्ती का प्यार और अपनों का साथ—नव वर्ष {year} में यही दुआ है आपके लिए हर बार।"
+  },
+  {
+    "id": "hi-5",
+    "category": "motivation",
+    "lang": "hi",
+    "text": "नया साल {year} एक खाली किताब है, कलम आपके हाथ में है। इस साल ऐसी कहानी लिखिए जिस पर आने वाला कल गर्व करे।"
+  },
+  {
+    "id": "hi-6",
+    "category": "motivation",
+    "lang": "hinglish",
+    "text": "Pichle saal ki galtiyon se seekho aur {year} mein apne goals ke liye aur bhi strong bankar utho. Safalta aapke kadam choome!"
+  },
+  {
+    "id": "hi-7",
+    "category": "family",
+    "lang": "hi",
+    "text": "माँ-बाप का आशीर्वाद, अपनों का प्यार और घर में खुशहाली—नव वर्ष {year} आपके पूरे परिवार के लिए मंगलमय और सुखद हो।"
+  },
+  {
+    "id": "hi-8",
+    "category": "love",
+    "lang": "hi",
+    "text": "साल बदलते रहेंगे, मौसम बदलते रहेंगे, पर तुम्हारे लिए मेरा प्यार और साथ हर नए साल {year} में और भी गहरा होता रहेगा।"
+  },
+  {
+    "id": "hi-9",
+    "category": "short",
+    "lang": "hinglish",
+    "text": "Khushiyan hazaar, pyaar beshumaar aur sehat shandaar—aapko mubarak ho Naya Saal {year}!"
+  },
+  {
+    "id": "hi-10",
+    "category": "spiritual",
+    "lang": "hi",
+    "text": "ईश्वर से प्रार्थना है कि नया साल {year} आपके घर से हर दुख दूर करे और जीवन को प्रकाश, स्वास्थ्य और सद्बुद्धि से भर दे।"
+  }
+]
