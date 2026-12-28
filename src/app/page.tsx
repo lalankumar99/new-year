@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { Bell, Calendar, Flame, Palette, Sparkles, Wand2 } from "lucide-react";
+import {
+  Bell,
+  Calendar,
+  Flame,
+  Lock,
+  Palette,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
 import { getYearState } from "@/lib/yearEngine";
 import FireworksCanvas from "@/components/FireworksCanvas";
 import CountdownTimer from "@/components/CountdownTimer";
@@ -45,7 +53,7 @@ export default function HomePage() {
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-300">
+          <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-slate-300">
             <a href="#countdown" className="hover:text-white transition">
               Countdown
             </a>
@@ -69,6 +77,13 @@ export default function HomePage() {
               <Palette className="h-3.5 w-3.5" />
               Card Studio
             </Link>
+            <Link
+              href="/capsule"
+              className="hover:text-brand-accent transition inline-flex items-center gap-1"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Time Capsule
+            </Link>
           </nav>
 
           <a
@@ -77,6 +92,37 @@ export default function HomePage() {
           >
             <Wand2 className="h-3.5 w-3.5" />
             Create Wish
+          </a>
+        </div>
+
+        {/* Mobile Quick Navigation Strip */}
+        <div className="md:hidden border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-semibold text-slate-200">
+          <Link
+            href="/studio"
+            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
+          >
+            <Palette className="h-3 w-3 text-brand-primary" />
+            Card Studio
+          </Link>
+          <Link
+            href="/capsule"
+            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
+          >
+            <Lock className="h-3 w-3 text-brand-primary" />
+            Time Capsule
+          </Link>
+          <a
+            href="#global-wave"
+            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1"
+          >
+            World Wave
+          </a>
+          <a
+            href="#notifications"
+            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
+          >
+            <Bell className="h-3 w-3 text-brand-primary" />
+            1 Jan Alerts
           </a>
         </div>
       </header>
@@ -113,10 +159,17 @@ export default function HomePage() {
             </a>
             <Link
               href="/studio"
-              className="btn-glass rounded-2xl px-6 py-3.5 text-sm font-semibold inline-flex items-center gap-2"
+              className="btn-glass rounded-2xl px-5 py-3.5 text-sm font-semibold inline-flex items-center gap-2"
             >
               <Palette className="h-4 w-4 text-brand-primary" />
-              Open HD Card Studio
+              HD Card Studio
+            </Link>
+            <Link
+              href="/capsule"
+              className="btn-glass rounded-2xl px-5 py-3.5 text-sm font-semibold inline-flex items-center gap-2"
+            >
+              <Lock className="h-4 w-4 text-brand-primary" />
+              Time Capsule
             </Link>
           </div>
 
@@ -198,9 +251,17 @@ export default function HomePage() {
             © {state.currentYear} Happy New Year Evergreen • Auto-updated for{" "}
             <span className="font-semibold text-slate-200">{state.displayYear}</span>
           </p>
-          <p className="text-slate-500">
-            100% Self-Contained • Zero Third-Party Database
-          </p>
+          <div className="flex items-center gap-4">
+            <Link href="/studio" className="hover:text-white transition">
+              Card Studio
+            </Link>
+            <Link href="/capsule" className="hover:text-white transition">
+              Time Capsule
+            </Link>
+            <a href="#notifications" className="hover:text-white transition">
+              1 Jan Alerts
+            </a>
+          </div>
         </div>
       </footer>
     </>
