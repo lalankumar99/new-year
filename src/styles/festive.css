@@ -1,0 +1,198 @@
+/* Happy New Year Evergreen - Modular Festive & Luxury Effects */
+
+/* 1. Animated rotating metallic border for hero cards & wish cards */
+.luxury-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.luxury-border::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--border-angle, 0deg),
+    transparent 0deg,
+    var(--theme-primary) 70deg,
+    var(--theme-accent) 120deg,
+    transparent 180deg,
+    var(--theme-secondary) 260deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.72;
+  animation: rotateBorder 8s linear infinite;
+}
+
+/* 2. Subtle twinkling starlight sky layer */
+.starlight-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.5px 1.5px at 14% 22%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.2px 1.2px at 78% 15%, var(--theme-accent), transparent),
+    radial-gradient(1.8px 1.8px at 42% 68%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(1.4px 1.4px at 88% 58%, var(--theme-primary), transparent),
+    radial-gradient(1.2px 1.2px at 26% 84%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1.6px 1.6px at 64% 34%, var(--theme-accent), transparent);
+  background-size: 420px 420px;
+  opacity: 0.45;
+  animation: starTwinkle 6s ease-in-out infinite alternate;
+}
+
+/* 3. Interactive luxury card lift + top specular reflection */
+.card-interactive {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.card-interactive::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    transparent 35%,
+    transparent 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--theme-primary);
+  box-shadow: 0 22px 46px -18px var(--theme-glow);
+}
+
+.card-interactive:hover::after {
+  opacity: 1;
+}
+
+/* 4. Ornamental glowing section divider with center diamond */
+.festive-divider {
+  position: relative;
+  height: 1px;
+  width: 100%;
+  max-width: 240px;
+  margin-inline: auto;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--theme-primary),
+    var(--theme-accent),
+    var(--theme-primary),
+    transparent
+  );
+  opacity: 0.65;
+}
+
+.festive-divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--theme-accent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 12px var(--theme-glow);
+}
+
+/* 5. Live midnight status pulse ring */
+.midnight-pulse {
+  position: relative;
+}
+
+.midnight-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--theme-primary);
+  opacity: 0;
+  animation: pulseRing 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+/* 6. Floating celebration badge motion */
+.float-gentle {
+  animation: gentleFloat 5s ease-in-out infinite;
+}
+
+/* 7. Hide scrollbar cleanly for horizontal strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@property --border-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rotateBorder {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+@keyframes starTwinkle {
+  0% {
+    opacity: 0.28;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.62;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luxury-border::before,
+  .starlight-sky,
+  .midnight-pulse::after,
+  .float-gentle {
+    animation: none !important;
+  }
+}
