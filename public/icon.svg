@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Deep obsidian to royal twilight background -->
+    <radialGradient id="bgMain" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#3a1c08" />
+      <stop offset="38%" stop-color="#170d26" />
+      <stop offset="78%" stop-color="#0b0714" />
+      <stop offset="100%" stop-color="#05030a" />
+    </radialGradient>
+
+    <!-- Soft ambient gold aura behind star -->
+    <radialGradient id="centerAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72" />
+      <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.34" />
+      <stop offset="72%" stop-color="#ec4899" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Bright metallic gold facet -->
+    <linearGradient id="goldLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="28%" stop-color="#fef08a" />
+      <stop offset="70%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+
+    <!-- Deep bronze-gold shadow facet (gives 3D beveled look) -->
+    <linearGradient id="goldDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="55%" stop-color="#b45309" />
+      <stop offset="100%" stop-color="#78350f" />
+    </linearGradient>
+
+    <!-- Rim border sheen -->
+    <linearGradient id="rimSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0.85" />
+    </linearGradient>
+
+    <!-- Orbital golden sweep -->
+    <linearGradient id="orbitGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0" />
+      <stop offset="45%" stop-color="#fde047" stop-opacity="0.85" />
+      <stop offset="75%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Soft glow filter -->
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base rounded squircle canvas -->
+  <rect width="512" height="512" rx="116" fill="url(#bgMain)" />
+
+  <!-- Subtle top glass sheen -->
+  <path
+    d="M116 14 H396 C452 14 498 60 498 116 V210 C420 158 340 138 256 138 C172 138 92 158 14 210 V116 C14 60 60 14 116 14 Z"
+    fill="#ffffff"
+    fill-opacity="0.045"
+  />
+
+  <!-- Outer & inner luxury gold borders -->
+  <rect
+    x="22"
+    y="22"
+    width="468"
+    height="468"
+    rx="96"
+    fill="none"
+    stroke="url(#rimSheen)"
+    stroke-width="4"
+  />
+  <rect
+    x="38"
+    y="38"
+    width="436"
+    height="436"
+    rx="82"
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.1"
+    stroke-width="1.5"
+  />
+
+  <!-- Glowing central aura -->
+  <circle cx="256" cy="256" r="205" fill="url(#centerAura)" />
+
+  <!-- Delicate concentric celebration rings -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#fde047" stroke-opacity="0.18" stroke-width="1.5" stroke-dasharray="6 10" />
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#f59e0b" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Sweeping orbital light arc -->
+  <path
+    d="M104 332 C122 396, 212 430, 314 398 C398 372, 434 294, 412 212"
+    fill="none"
+    stroke="url(#orbitGrad)"
+    stroke-width="7"
+    stroke-linecap="round"
+    filter="url(#glow)"
+  />
+
+  <!-- Fine firework starburst rays -->
+  <g stroke="#fde047" stroke-linecap="round" opacity="0.65">
+    <line x1="256" y1="68" x2="256" y2="108" stroke-width="5" />
+    <line x1="256" y1="404" x2="256" y2="444" stroke-width="5" />
+    <line x1="68" y1="256" x2="108" y2="256" stroke-width="5" />
+    <line x1="404" y1="256" x2="444" y2="256" stroke-width="5" />
+
+    <line x1="124" y1="124" x2="154" y2="154" stroke-width="4" />
+    <line x1="358" y1="358" x2="388" y2="388" stroke-width="4" />
+    <line x1="388" y1="124" x2="358" y2="154" stroke-width="4" />
+    <line x1="154" y1="358" x2="124" y2="388" stroke-width="4" />
+  </g>
+
+  <!-- Secondary diagonal 4-point star (behind main star) -->
+  <polygon
+    points="256,216 336,176 296,256 336,336 256,296 176,336 216,256 176,176"
+    fill="url(#goldDark)"
+    opacity="0.9"
+  />
+
+  <!-- Main 3D Faceted 4-Point Royal Gold Star -->
+  <g filter="url(#glow)">
+    <!-- Top-left & Top-right facets -->
+    <polygon points="256,94 256,256 218,218" fill="url(#goldLight)" />
+    <polygon points="256,94 294,218 256,256" fill="url(#goldDark)" />
+
+    <!-- Right-top & Right-bottom facets -->
+    <polygon points="418,256 256,256 294,218" fill="url(#goldLight)" />
+    <polygon points="418,256 294,294 256,256" fill="url(#goldDark)" />
+
+    <!-- Bottom-right & Bottom-left facets -->
+    <polygon points="256,418 256,256 294,294" fill="url(#goldLight)" />
+    <polygon points="256,418 218,294 256,256" fill="url(#goldDark)" />
+
+    <!-- Left-bottom & Left-top facets -->
+    <polygon points="94,256 256,256 218,294" fill="url(#goldLight)" />
+    <polygon points="94,256 218,218 256,256" fill="url(#goldDark)" />
+  </g>
+
+  <!-- Brilliant white diamond core -->
+  <polygon
+    points="256,222 290,256 256,290 222,256"
+    fill="#ffffff"
+    fill-opacity="0.96"
+  />
+
+  <!-- Accent floating mini-sparkles & bokeh -->
+  <path d="M138 176 L144 192 L160 198 L144 204 L138 220 L132 204 L116 198 L132 192 Z" fill="#fef08a" />
+  <path d="M376 154 L381 167 L394 172 L381 177 L376 190 L371 177 L358 172 L371 167 Z" fill="#ffffff" />
+  <path d="M368 336 L372 346 L382 350 L372 354 L368 364 L364 354 L354 350 L364 346 Z" fill="#fde047" />
+
+  <circle cx="152" cy="346" r="6" fill="#fbbf24" />
+  <circle cx="182" cy="116" r="4.5" fill="#fef08a" opacity="0.85" />
+  <circle cx="336" cy="118" r="5" fill="#f59e0b" opacity="0.85" />
+  <circle cx="114" cy="296" r="4" fill="#ffffff" opacity="0.7" />
+  <circle cx="398" cy="298" r="5" fill="#fef08a" opacity="0.85" />
+</svg>
