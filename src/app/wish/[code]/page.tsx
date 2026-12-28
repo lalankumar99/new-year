@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Gift, Sparkles, Wand2 } from "lucide-react";
 import manifest from "@/data/assets-manifest.json";
 import { decodeWishPayload } from "@/lib/linkCodec";
 import { YEARLY_THEMES, getYearState } from "@/lib/yearEngine";
 import FireworksCanvas from "@/components/FireworksCanvas";
+import GroupSurpriseReveal from "@/components/GroupSurpriseReveal";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,16 @@ export async function generateMetadata({ params }: WishPageProps): Promise<Metad
 
   const year = payload?.year ?? state.displayYear;
   const from = payload?.from ?? "A Friend";
-  const title = `${from} sent you a Happy New Year ${year} Wish!`;
-  const description =
-    payload?.msg ||
-    `Open this special personalized Happy New Year ${year} greeting card.`;
+  const groupLabel = payload?.to || "the Whole Group";
+
+  const title = payload?.isGroup
+    ? `${from} sent a ${year} Surprise Gift for ${groupLabel}!`
+    : `${from} sent you a Happy New Year ${year} Wish!`;
+
+  const description = payload?.isGroup
+    ? `Tap to enter your name and reveal your personal ${year} Lucky Gift & Fortune from ${from}!`
+    : payload?.msg ||
+      `Open this special personalized Happy New Year ${year} greeting card.`;
 
   return {
     title,
@@ -83,7 +90,7 @@ export default function WishPage({ params }: WishPageProps) {
 
   return (
     <div
-      className="relative flex min-h-screen flex-col items-center justify-center px-4 py-12 overflow-hidden"
+      className="relative flex min-h-screen flex-col items-center justify-center px-4 py-14 overflow-hidden"
       style={{ background: bg?.fallbackGradient }}
     >
       {/* Interactive celebration fireworks */}
@@ -123,13 +130,23 @@ export default function WishPage({ params }: WishPageProps) {
               backgroundColor: "rgba(0,0,0,0.35)",
             }}
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Special {payload.year} Wish
+            {payload.isGroup ? (
+              <>
+                <Gift className="h-3.5 w-3.5" />
+                Group {payload.year} Surprise
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" />
+                Special {payload.year} Wish
+              </>
+            )}
           </div>
 
           {payload.to && (
             <p className="text-sm sm:text-base text-slate-200 mb-2">
-              Dear <span className="font-bold text-white">{payload.to}</span>,
+              {payload.isGroup ? "For Everyone in " : "Dear "}
+              <span className="font-bold text-white">{payload.to}</span>,
             </p>
           )}
 
@@ -159,6 +176,19 @@ export default function WishPage({ params }: WishPageProps) {
             {payload.from}
           </p>
         </div>
+
+        {/* Interactive Group Gift Reveal Box (only for Group links) */}
+        {payload.isGroup && (
+          <GroupSurpriseReveal
+            year={payload.year}
+            senderName={payload.from}
+            groupName={payload.to}
+            lang={payload.lang}
+            primaryColor={theme.primary}
+            accentColor={theme.accent}
+            glowColor={theme.glow}
+          />
+        )}
 
         {/* Create Your Own CTA */}
         <div className="mt-6 text-center">
