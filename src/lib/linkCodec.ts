@@ -7,13 +7,14 @@ export type WishLanguage = "hi" | "en" | "hinglish";
 
 export interface WishPayload {
   from: string;          // Sender ka naam
-  to?: string;           // Receiver ka naam (optional)
+  to?: string;           // Receiver ka naam ya Group ka naam
   msg: string;           // Custom message ya selected shayari
   wishId?: string;       // Preset shayari ID (jaise "hi-10") -> ultra-short link ke liye
   year: number;          // Kis saal ki wish hai (e.g. 2027)
   themeId: string;       // Theme ID (royal-gold, neon-cosmic, etc.)
   bgId?: string;         // Background ID
   lang: WishLanguage;
+  isGroup?: boolean;     // true = WhatsApp Group Surprise Mode
 }
 
 const MAX_NAME_LEN = 40;
@@ -92,7 +93,8 @@ export function encodeWishPayload(payload: WishPayload): string {
   const bgIdx = getBgIndex(payload.bgId);
 
   // V2 ULTRA-SHORT FORMAT (for preset shayari)
-  // Format: From~To~wishId~YYTB  (e.g. Lalan-Kumar~Aman~hi-10~2722)
+  // Single: From~To~wishId~YYTB
+  // Group:  From~GroupName~wishId~YYTB~g
   const matchedPreset = payload.wishId
     ? findPresetWish(payload.wishId)
     : ALL_PRESET_WISHES.find(
@@ -102,11 +104,12 @@ export function encodeWishPayload(payload: WishPayload): string {
   if (matchedPreset && !/[~]/.test(from) && !/[~]/.test(to)) {
     const yy = String(year).slice(-2);
     const meta = `${yy}${thIdx}${bgIdx}`;
-    return `${toSafeSlug(from)}~${to ? toSafeSlug(to) : ""}~${matchedPreset.id}~${meta}`;
+    const groupSuffix = payload.isGroup ? "~g" : "";
+    return `${toSafeSlug(from)}~${to ? toSafeSlug(to) : ""}~${matchedPreset.id}~${meta}${groupSuffix}`;
   }
 
   // COMPACT BASE64 FALLBACK (only when user types a custom message)
-  const compact = {
+  const compact: Record<string, string | number> = {
     f: from,
     t: to,
     m: cleanText(payload.msg, MAX_MSG_LEN),
@@ -114,6 +117,7 @@ export function encodeWishPayload(payload: WishPayload): string {
     k: `${thIdx}${bgIdx}`,
     l: payload.lang || "hi",
   };
+  if (payload.isGroup) compact.g = 1;
 
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   return bytesToBase64Url(bytes);
@@ -137,12 +141,15 @@ export function decodeWishPayload(code: string): WishPayload | null {
     if (decodedRaw.includes("~")) {
       const parts = decodedRaw.split("~");
       if (parts.length >= 4) {
-        const [rawFrom, rawTo, wishId, meta] = parts;
+        const [rawFrom, rawTo, wishId, meta, flag] = parts;
         const preset = findPresetWish(wishId);
         if (!preset) return null;
 
         const yy = Number(meta.slice(0, 2));
-        const year = Number.isFinite(yy) && yy >= 20 && yy <= 99 ? 2000 + yy : new Date().getFullYear() + 1;
+        const year =
+          Number.isFinite(yy) && yy >= 20 && yy <= 99
+            ? 2000 + yy
+            : new Date().getFullYear() + 1;
         const thIdx = Number(meta[2]) || 0;
         const bgIdx = Number(meta[3]) || 0;
 
@@ -162,6 +169,7 @@ export function decodeWishPayload(code: string): WishPayload | null {
           themeId: theme.id,
           bgId: bg?.id,
           lang,
+          isGroup: flag === "g",
         };
       }
     }
@@ -178,6 +186,7 @@ export function decodeWishPayload(code: string): WishPayload | null {
       bg?: string;
       k?: string;
       l?: string;
+      g?: number;
     };
 
     const lang: WishLanguage =
@@ -210,6 +219,7 @@ export function decodeWishPayload(code: string): WishPayload | null {
       themeId,
       bgId,
       lang,
+      isGroup: parsed.g === 1,
     };
   } catch {
     return null;
