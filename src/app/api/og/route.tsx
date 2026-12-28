@@ -15,8 +15,11 @@ export async function GET(request: NextRequest) {
   const year = payload?.year ?? state.displayYear;
   const from = payload?.from ?? "Happy New Year Studio";
   const to = payload?.to ?? "";
-  const msg =
-    payload?.msg && payload.msg.length > 0
+  const isGroup = Boolean(payload?.isGroup);
+
+  const msg = isGroup
+    ? `Tap to enter your name and unlock your personal ${year} Lucky Fortune & Blessing!`
+    : payload?.msg && payload.msg.length > 0
       ? payload.msg.slice(0, 120) + (payload.msg.length > 120 ? "..." : "")
       : `Wishing you joy, success, and unforgettable memories in ${year}.`;
 
@@ -69,13 +72,13 @@ export async function GET(request: NextRequest) {
             fontWeight: 700,
             letterSpacing: "4px",
             textTransform: "uppercase",
-            marginBottom: "28px",
+            marginBottom: "24px",
           }}
         >
-          Special {year} Greeting
+          {isGroup ? `Group ${year} Surprise Gift` : `Special ${year} Greeting`}
         </div>
 
-        {/* Optional Receiver Name */}
+        {/* Receiver or Group Name */}
         {to ? (
           <div
             style={{
@@ -85,7 +88,7 @@ export async function GET(request: NextRequest) {
               marginBottom: "10px",
             }}
           >
-            Dear {to},
+            {isGroup ? `For Everyone in ${to}` : `Dear ${to},`}
           </div>
         ) : null}
 
@@ -93,12 +96,12 @@ export async function GET(request: NextRequest) {
         <div
           style={{
             display: "flex",
-            fontSize: "76px",
+            fontSize: "74px",
             fontWeight: 800,
             color: theme.accent,
             letterSpacing: "-2px",
             textAlign: "center",
-            marginBottom: "24px",
+            marginBottom: "22px",
           }}
         >
           Happy New Year {year}
@@ -109,27 +112,50 @@ export async function GET(request: NextRequest) {
           style={{
             display: "flex",
             maxWidth: "880px",
-            fontSize: "28px",
+            fontSize: "27px",
             lineHeight: 1.45,
             color: "#cbd5e1",
             textAlign: "center",
-            marginBottom: "40px",
+            marginBottom: "34px",
           }}
         >
           {msg}
         </div>
 
-        {/* Sender attribution */}
+        {/* Footer Attribution + Optional Group CTA Pill */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            fontSize: "30px",
-            fontWeight: 700,
-            color: theme.primary,
+            gap: "24px",
           }}
         >
-          From: {from}
+          <div
+            style={{
+              display: "flex",
+              fontSize: "28px",
+              fontWeight: 700,
+              color: theme.primary,
+            }}
+          >
+            From: {from}
+          </div>
+
+          {isGroup ? (
+            <div
+              style={{
+                display: "flex",
+                padding: "10px 24px",
+                borderRadius: "999px",
+                backgroundColor: theme.primary,
+                color: "#09070d",
+                fontSize: "20px",
+                fontWeight: 800,
+              }}
+            >
+              Tap to Open Gift
+            </div>
+          ) : null}
         </div>
       </div>
     ),
