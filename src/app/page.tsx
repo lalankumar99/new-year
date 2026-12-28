@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Calendar, Flame, Palette, Sparkles, Wand2 } from "lucide-react";
+import { Bell, Calendar, Flame, Palette, Sparkles, Wand2 } from "lucide-react";
 import { getYearState } from "@/lib/yearEngine";
 import FireworksCanvas from "@/components/FireworksCanvas";
 import CountdownTimer from "@/components/CountdownTimer";
 import GlobalWave from "@/components/GlobalWave";
 import WishCreator from "@/components/WishCreator";
+import NotificationManager from "@/components/NotificationManager";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,13 @@ export default function HomePage() {
             </a>
             <a href="#global-wave" className="hover:text-white transition">
               World Wave
+            </a>
+            <a
+              href="#notifications"
+              className="hover:text-white transition inline-flex items-center gap-1"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              Alerts
             </a>
             <Link
               href="/studio"
@@ -178,6 +186,9 @@ export default function HomePage() {
         <section id="global-wave">
           <GlobalWave targetYear={state.targetYear} />
         </section>
+
+        {/* Only 1 January Notification Settings */}
+        <NotificationManager targetYear={state.targetYear} />
       </main>
 
       {/* Evergreen Footer */}
