@@ -38,8 +38,8 @@ export default function HomePage() {
 
       {/* Sticky Glass Navigation */}
       <header className="glass-nav sticky top-0 z-30">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-extrabold tracking-tight">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
             <span
               className="flex h-8 w-8 items-center justify-center rounded-xl text-black shadow-lg"
               style={{
@@ -94,87 +94,61 @@ export default function HomePage() {
             Create Wish
           </a>
         </div>
-
-        {/* Mobile Quick Navigation Strip */}
-        <div className="md:hidden border-t border-white/10 px-4 py-2 flex items-center gap-2 overflow-x-auto text-[11px] font-semibold text-slate-200">
-          <Link
-            href="/studio"
-            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
-          >
-            <Palette className="h-3 w-3 text-brand-primary" />
-            Card Studio
-          </Link>
-          <Link
-            href="/capsule"
-            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
-          >
-            <Lock className="h-3 w-3 text-brand-primary" />
-            Time Capsule
-          </Link>
-          <a
-            href="#global-wave"
-            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1"
-          >
-            World Wave
-          </a>
-          <a
-            href="#notifications"
-            className="shrink-0 rounded-full bg-white/5 border border-white/10 px-3 py-1 inline-flex items-center gap-1"
-          >
-            <Bell className="h-3 w-3 text-brand-primary" />
-            1 Jan Alerts
-          </a>
-        </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 px-4 sm:px-6 pt-12 pb-20 space-y-20">
+      <main className="relative z-10 flex-1 px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-20">
         {/* Hero Section */}
         <section
           id="countdown"
           className="mx-auto max-w-4xl text-center animate-fade-up"
         >
-          <div className="inline-flex items-center gap-2 badge-glow rounded-full px-4 py-1.5 text-xs font-semibold text-brand-accent mb-6">
-            <Flame className="h-3.5 w-3.5 text-brand-primary" />
+          <div className="inline-flex items-center gap-2 badge-glow rounded-full px-4 py-1.5 text-[11px] sm:text-xs font-semibold text-brand-accent mb-5">
+            <Flame className="h-3.5 w-3.5 shrink-0 text-brand-primary" />
             <span>{state.badgeText}</span>
-            <span className="text-white/30">•</span>
-            <span className="text-slate-300">{state.theme.name} Edition</span>
+            <span className="hidden sm:inline text-white/30">•</span>
+            <span className="hidden sm:inline text-slate-300">
+              {state.theme.name} Edition
+            </span>
           </div>
 
           <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.08] text-shimmer glow-text">
             {state.headline}
           </h1>
 
-          <p className="mx-auto mt-5 max-w-2xl text-sm sm:text-lg leading-relaxed text-slate-300/90">
+          <p className="mx-auto mt-4 max-w-xl text-sm sm:text-lg leading-relaxed text-slate-300/90">
             {state.subheadline}
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mx-auto mt-7 max-w-sm sm:max-w-none flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
               href="#create-wish"
-              className="btn-premium rounded-2xl px-6 py-3.5 text-sm inline-flex items-center gap-2"
+              className="btn-premium w-full sm:w-auto rounded-2xl px-6 py-3.5 text-sm inline-flex items-center justify-center gap-2"
             >
               <Wand2 className="h-4 w-4" />
               Make Personalized Wish
             </a>
-            <Link
-              href="/studio"
-              className="btn-glass rounded-2xl px-5 py-3.5 text-sm font-semibold inline-flex items-center gap-2"
-            >
-              <Palette className="h-4 w-4 text-brand-primary" />
-              HD Card Studio
-            </Link>
-            <Link
-              href="/capsule"
-              className="btn-glass rounded-2xl px-5 py-3.5 text-sm font-semibold inline-flex items-center gap-2"
-            >
-              <Lock className="h-4 w-4 text-brand-primary" />
-              Time Capsule
-            </Link>
+
+            <div className="grid grid-cols-2 sm:flex w-full sm:w-auto gap-2.5 sm:gap-3">
+              <Link
+                href="/studio"
+                className="btn-glass rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Palette className="h-4 w-4 text-brand-primary shrink-0" />
+                <span>Card Studio</span>
+              </Link>
+              <Link
+                href="/capsule"
+                className="btn-glass rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <Lock className="h-4 w-4 text-brand-primary shrink-0" />
+                <span>Time Capsule</span>
+              </Link>
+            </div>
           </div>
 
           {/* Live Countdown + Progress */}
-          <div className="mt-12">
+          <div className="mt-10 sm:mt-12">
             <CountdownTimer
               targetYear={state.targetYear}
               targetTimestamp={state.targetTimestamp}
