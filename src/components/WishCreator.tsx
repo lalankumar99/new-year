@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Copy, Link2, Share2, Sparkles, Wand2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Gift,
+  Link2,
+  Share2,
+  Sparkles,
+  User,
+  Users,
+  Wand2,
+} from "lucide-react";
 import wishesHi from "@/data/wishes-hi.json";
 import wishesEn from "@/data/wishes-en.json";
 import manifest from "@/data/assets-manifest.json";
@@ -22,7 +32,15 @@ interface WishItem {
 
 const ALL_WISHES: WishItem[] = [...wishesHi, ...wishesEn];
 
+const GROUP_PRESETS = [
+  "Friends Squad",
+  "Family Group",
+  "College Group",
+  "Besties",
+];
+
 export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) {
+  const [isGroup, setIsGroup] = useState(false);
   const [fromName, setFromName] = useState("");
   const [toName, setToName] = useState("");
   const [lang, setLang] = useState<WishLanguage>("hi");
@@ -57,20 +75,25 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   const activeBg =
     manifest.backgrounds.find((b) => b.id === bgId) ?? manifest.backgrounds[0];
 
+  const resolvedTo = isGroup
+    ? toName.trim() || "Everyone"
+    : toName.trim() || undefined;
+
   const shortPreviewUrl = useMemo(() => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://your-site.vercel.app";
     return buildWishUrl(origin, {
       from: fromName.trim() || "Your Friend",
-      to: toName.trim() || undefined,
+      to: resolvedTo,
       msg: activeMessage,
       wishId: activeWishId,
       year,
       themeId,
       bgId,
       lang,
+      isGroup,
     });
-  }, [fromName, toName, activeMessage, activeWishId, year, themeId, bgId, lang]);
+  }, [fromName, resolvedTo, activeMessage, activeWishId, year, themeId, bgId, lang, isGroup]);
 
   const handleCopy = async () => {
     try {
@@ -84,7 +107,12 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
 
   const handleWhatsAppShare = () => {
     const sender = fromName.trim() || "Your Friend";
-    const text = `✨ *${sender}* ne aapke liye ek special *Happy New Year ${year}* wish bheji hai! 🎉\n\nDekhne ke liye click karein 👇\n${shortPreviewUrl}`;
+    const groupLabel = toName.trim() || "Group";
+
+    const text = isGroup
+      ? `🎁 *${sender}* ne poore *${groupLabel}* ke liye ek *${year} Surprise Gift* bheja hai! 🎉\n\nApna naam daal kar apna *${year}* Lucky Card kholein 👇\n${shortPreviewUrl}`
+      : `✨ *${sender}* ne aapke liye ek special *Happy New Year ${year}* wish bheji hai! 🎉\n\nDekhne ke liye click karein 👇\n${shortPreviewUrl}`;
+
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -101,6 +129,40 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Form Controls */}
         <div className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+          {/* Mode Switcher: Single vs WhatsApp Group */}
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-black/35 p-1 border border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setIsGroup(false);
+                setToName("");
+              }}
+              className={`rounded-xl py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                !isGroup
+                  ? "bg-brand-primary text-black shadow-md"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              Single Person
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsGroup(true);
+                if (!toName.trim()) setToName("Friends Squad");
+              }}
+              className={`rounded-xl py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                isGroup
+                  ? "bg-brand-primary text-black shadow-md"
+                  : "text-slate-300 hover:text-white"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              WhatsApp Group 🎁
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -111,24 +173,44 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                 maxLength={40}
                 value={fromName}
                 onChange={(e) => setFromName(e.target.value)}
-                placeholder="Jaise: Rahul"
+                placeholder="Jaise: Lalan"
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Kiske Liye (Optional)
+                {isGroup ? "Group Ka Naam" : "Kiske Liye (Optional)"}
               </label>
               <input
                 type="text"
                 maxLength={40}
                 value={toName}
                 onChange={(e) => setToName(e.target.value)}
-                placeholder="Jaise: Amit"
+                placeholder={isGroup ? "Jaise: Friends Squad" : "Jaise: Aman"}
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
               />
             </div>
           </div>
+
+          {/* Quick Group Preset Pills */}
+          {isGroup && (
+            <div className="flex flex-wrap gap-1.5">
+              {GROUP_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setToName(preset)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition ${
+                    toName === preset
+                      ? "border-brand-primary bg-white/15 text-white"
+                      : "border-white/10 bg-black/25 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Language Switcher */}
           <div>
@@ -272,13 +354,23 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                   backgroundColor: "rgba(0,0,0,0.35)",
                 }}
               >
-                <Sparkles className="h-3 w-3" />
-                Live Preview
+                {isGroup ? (
+                  <>
+                    <Gift className="h-3 w-3" />
+                    Group Gift Mode
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3 w-3" />
+                    Live Preview
+                  </>
+                )}
               </span>
 
-              {toName.trim() && (
+              {resolvedTo && (
                 <p className="text-sm text-slate-200 mb-1">
-                  Dear <span className="font-bold text-white">{toName.trim()}</span>,
+                  {isGroup ? "For Everyone in " : "Dear "}
+                  <span className="font-bold text-white">{resolvedTo}</span>,
                 </p>
               )}
 
@@ -299,6 +391,13 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                   {fromName.trim() || "A Friend"}
                 </span>
               </p>
+
+              {isGroup && (
+                <div className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-black/35 border border-white/15 px-3 py-1.5 text-[11px] text-slate-200">
+                  <Gift className="h-3.5 w-3.5 text-brand-primary" />
+                  Includes Personal {year} Lucky Gift for Every Member
+                </div>
+              )}
             </div>
           </div>
 
@@ -318,7 +417,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
               className="btn-premium rounded-2xl px-5 py-3.5 text-sm inline-flex items-center justify-center gap-2"
             >
               <Share2 className="h-4 w-4" />
-              Share on WhatsApp
+              {isGroup ? "Share in WhatsApp Group" : "Share on WhatsApp"}
             </button>
             <button
               type="button"
