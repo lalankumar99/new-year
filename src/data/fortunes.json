@@ -1,0 +1,82 @@
+[
+  {
+    "id": "f-1",
+    "badge": "Big Glow-Up",
+    "emoji": "🚀",
+    "hi": "{year} में आपकी मेहनत रंग लाने वाली है—एक बड़ी कामयाबी और नया आत्मविश्वास आपका इंतज़ार कर रहा है!",
+    "hinglish": "{year} tera sabse bada Glow-Up year hoga—jo sapna tu chupchaap dekh raha hai, wo poora hone wala hai!",
+    "en": "{year} is your ultimate glow-up year—a major breakthrough you have been quietly working toward is finally landing!"
+  },
+  {
+    "id": "f-2",
+    "badge": "Money Magnet",
+    "emoji": "💰",
+    "hi": "{year} में आर्थिक मजबूती और नए अवसर आपके दरवाज़े पर दस्तक देंगे। सही समय पर लिया गया फैसला बड़ा फायदा देगा।",
+    "hinglish": "{year} mein pocket full aur stress zero! Naye earning chances aur smart wins tera wait kar rahe hain.",
+    "en": "{year} brings fresh financial momentum—smart decisions and unexpected opportunities will multiply your wins."
+  },
+  {
+    "id": "f-3",
+    "badge": "Dream Trip",
+    "emoji": "✈️",
+    "hi": "{year} में दोस्तों या परिवार के साथ एक ऐसी यादगार यात्रा होने वाली है जिसे आप ज़िंदगी भर याद रखेंगे।",
+    "hinglish": "Bag pack kar le—{year} mein ek aisi yaadgar trip hone wali hai jiske photos pure saal status par lagenge!",
+    "en": "Pack your bags—{year} holds an unforgettable trip and memories you will talk about for years."
+  },
+  {
+    "id": "f-4",
+    "badge": "Unstoppable Focus",
+    "emoji": "🔥",
+    "hi": "{year} में आपकी एकाग्रता और अनुशासन आपको भीड़ से बिल्कुल अलग खड़ा कर देगा। लोग आपसे प्रेरणा लेंगे।",
+    "hinglish": "{year} mein tera focus next level hoga—jo log doubt karte the, wahi ab taali bajayenge!",
+    "en": "Your discipline in {year} will put you in a league of your own—watch quiet consistency turn into loud results."
+  },
+  {
+    "id": "f-5",
+    "badge": "Pure Good Vibes",
+    "emoji": "🌟",
+    "hi": "{year} आपके जीवन में सुकून, अच्छी सेहत और सच्चे रिश्तों की मिठास लेकर आ रहा है। चिंताएँ पीछे छूट जाएँगी।",
+    "hinglish": "No drama, only good vibes! {year} mein peace of mind, mast health aur asli dosti sabse upar rahegi.",
+    "en": "Zero drama, maximum peace—{year} surrounds you with genuine people, great health, and effortless joy."
+  },
+  {
+    "id": "f-6",
+    "badge": "Surprise Blessing",
+    "emoji": "🎁",
+    "hi": "{year} के शुरुआती महीनों में ही आपको एक ऐसी खुशखबरी मिल सकती है जिसकी आपने उम्मीद भी नहीं की थी।",
+    "hinglish": "{year} mein ek aisa unexpected surprise aane wala hai jo poore saal ka mood set kar dega!",
+    "en": "An unexpected piece of good news early in {year} is about to set the tone for your best year yet."
+  },
+  {
+    "id": "f-7",
+    "badge": "Skill Master",
+    "emoji": "👑",
+    "hi": "{year} में आप कोई नई कला या हुनर सीखेंगे जो आगे चलकर आपकी सबसे बड़ी पहचान और ताकत बनेगा।",
+    "hinglish": "{year} mein tu ek nayi super-skill master karega jo career aur life dono ko upgrade kar degi!",
+    "en": "In {year}, you will master a skill that becomes your signature superpower and opens brand-new doors."
+  },
+  {
+    "id": "f-8",
+    "badge": "Lucky Star",
+    "emoji": "✨",
+    "hi": "{year} में किस्मत और मेहनत दोनों आपके साथ हैं—जिस काम में दिल से हाथ डालेंगे, उसमें सफलता मिलेगी।",
+    "hinglish": "{year} mein luck aur hard work dono full support mein hain—jo start karega, usme solid win pakki hai!",
+    "en": "Luck meets preparation in {year}—every bold step you take with heart is lined up for a win."
+  },
+  {
+    "id": "f-9",
+    "badge": "Group Legend",
+    "emoji": "🎉",
+    "hi": "{year} में आपकी हँसी और सकारात्मक ऊर्जा हर महफ़िल की जान बनेगी। नए दोस्त और शानदार मौके जुड़ेंगे।",
+    "hinglish": "Poore group ka asli vibe-setter tu hi rahega—{year} mein fun, laughter aur celebrations double hone wale hain!",
+    "en": "You are bringing the best energy to every room in {year}—expect double the laughter, celebrations, and loyalty."
+  },
+  {
+    "id": "f-10",
+    "badge": "New Chapter",
+    "emoji": "🌅",
+    "hi": "पुराने बोझ को अलविदा—{year} एक बिल्कुल नए और उज्ज्वल अध्याय की शुरुआत है, जहाँ हर सुबह नई उम्मीद लाएगी।",
+    "hinglish": "Purani tension khatam! {year} ek brand-new chapter hai jahan har mahina pichle se better hoga.",
+    "en": "Leave the heavy stuff behind—{year} opens a bright new chapter where every month feels lighter and stronger."
+  }
+]
