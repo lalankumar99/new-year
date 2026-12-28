@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Copy, Share2, Sparkles, Wand2 } from "lucide-react";
+import { Check, Copy, Link2, Share2, Sparkles, Wand2 } from "lucide-react";
 import wishesHi from "@/data/wishes-hi.json";
 import wishesEn from "@/data/wishes-en.json";
 import manifest from "@/data/assets-manifest.json";
@@ -28,6 +28,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   const [lang, setLang] = useState<WishLanguage>("hi");
   const [themeId, setThemeId] = useState(defaultThemeId);
   const [bgId, setBgId] = useState(manifest.backgrounds[0]?.id ?? "bg-royal-night");
+  const [selectedWishId, setSelectedWishId] = useState<string | null>(null);
   const [customMsg, setCustomMsg] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -38,8 +39,17 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     }));
   }, [lang, year]);
 
-  const activeMessage =
-    customMsg.trim() || filteredWishes[0]?.rendered || `Happy New Year ${year}!`;
+  const defaultWish = filteredWishes[0];
+  const activeWishId = customMsg.trim()
+    ? undefined
+    : selectedWishId && filteredWishes.some((w) => w.id === selectedWishId)
+      ? selectedWishId
+      : defaultWish?.id;
+
+  const activeMessage = customMsg.trim()
+    ? customMsg.trim()
+    : filteredWishes.find((w) => w.id === activeWishId)?.rendered ||
+      `Happy New Year ${year}!`;
 
   const activeTheme =
     YEARLY_THEMES.find((t) => t.id === themeId) ?? YEARLY_THEMES[0];
@@ -47,35 +57,34 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   const activeBg =
     manifest.backgrounds.find((b) => b.id === bgId) ?? manifest.backgrounds[0];
 
-  const getGeneratedUrl = () => {
+  const shortPreviewUrl = useMemo(() => {
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://example.com";
+      typeof window !== "undefined" ? window.location.origin : "https://your-site.vercel.app";
     return buildWishUrl(origin, {
-      from: fromName.trim() || "A Friend",
+      from: fromName.trim() || "Your Friend",
       to: toName.trim() || undefined,
       msg: activeMessage,
+      wishId: activeWishId,
       year,
       themeId,
       bgId,
       lang,
     });
-  };
+  }, [fromName, toName, activeMessage, activeWishId, year, themeId, bgId, lang]);
 
   const handleCopy = async () => {
-    const url = getGeneratedUrl();
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(shortPreviewUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      window.prompt("Copy your personalized New Year link:", url);
+      window.prompt("Copy your personalized New Year link:", shortPreviewUrl);
     }
   };
 
   const handleWhatsAppShare = () => {
-    const url = getGeneratedUrl();
     const sender = fromName.trim() || "Your Friend";
-    const text = `✨ *${sender}* ne aapke liye ek special *Happy New Year ${year}* wish bheji hai! 🎉\n\nDekhne ke liye click karein 👇\n${url}`;
+    const text = `✨ *${sender}* ne aapke liye ek special *Happy New Year ${year}* wish bheji hai! 🎉\n\nDekhne ke liye click karein 👇\n${shortPreviewUrl}`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -139,6 +148,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                   type="button"
                   onClick={() => {
                     setLang(item.id);
+                    setSelectedWishId(null);
                     setCustomMsg("");
                   }}
                   className={`rounded-xl py-2 text-xs font-bold transition ${
@@ -156,16 +166,19 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
           {/* Shayari Picker */}
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Ready Shayari Chunein
+              Ready Shayari Chunein (Short Link)
             </label>
             <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
               {filteredWishes.map((w) => (
                 <button
                   key={w.id}
                   type="button"
-                  onClick={() => setCustomMsg(w.rendered)}
+                  onClick={() => {
+                    setSelectedWishId(w.id);
+                    setCustomMsg("");
+                  }}
                   className={`w-full text-left rounded-xl p-2.5 text-xs leading-relaxed border transition ${
-                    activeMessage === w.rendered
+                    !customMsg.trim() && activeWishId === w.id
                       ? "border-brand-primary bg-white/10 text-white"
                       : "border-white/10 bg-black/20 text-slate-300 hover:bg-white/5"
                   }`}
@@ -179,13 +192,16 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
           {/* Custom Message */}
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Ya Apna Message Likhein
+              Ya Apna Custom Message Likhein
             </label>
             <textarea
               rows={2}
               maxLength={240}
               value={customMsg}
-              onChange={(e) => setCustomMsg(e.target.value)}
+              onChange={(e) => {
+                setCustomMsg(e.target.value);
+                if (e.target.value.trim()) setSelectedWishId(null);
+              }}
               placeholder="Yahan apni pasand ki wish likhein..."
               className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
             />
@@ -284,6 +300,14 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                 </span>
               </p>
             </div>
+          </div>
+
+          {/* Short Link Preview Box */}
+          <div className="glass-card rounded-2xl px-4 py-2.5 flex items-center gap-2 text-xs text-slate-300">
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-brand-primary" />
+            <span className="truncate font-mono text-[11px] text-brand-accent/90">
+              {shortPreviewUrl}
+            </span>
           </div>
 
           {/* Share Buttons */}
