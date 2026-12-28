@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --theme-primary: #f59e0b;
+  --theme-secondary: #fbbf24;
+  --theme-accent: #fef08a;
+  --theme-bg: #09070d;
+  --theme-surface: #16111f;
+  --theme-glow: rgba(245, 158, 11, 0.35);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--theme-bg);
+    color: #f8fafc;
+  }
+
+  body {
+    min-height: 100svh;
+    overflow-x: hidden;
+    background-color: var(--theme-bg);
+    color: #f8fafc;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    selection-background-color: var(--theme-primary);
+  }
+
+  ::selection {
+    background: var(--theme-primary);
+    color: #09070d;
+  }
+
+  /* Custom slim scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--theme-bg);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--theme-primary);
+  }
+}
+
+@layer components {
+  /* Multi-layer luxury background synced with Auto-Year Engine */
+  .ambient-bg {
+    background-color: var(--theme-bg);
+    background-image:
+      radial-gradient(60% 45% at 50% -10%, var(--theme-glow) 0%, transparent 70%),
+      radial-gradient(45% 40% at 88% 18%, rgba(255, 255, 255, 0.06) 0%, transparent 70%),
+      radial-gradient(40% 35% at 12% 82%, var(--theme-glow) 0%, transparent 75%);
+  }
+
+  /* Ultra-subtle grain texture (zero external file needed) */
+  .noise-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Frosted luxury glass card */
+  .glass-card {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(255, 255, 255, 0.025) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 20px 50px -20px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  /* Floating navbar glass */
+  .glass-nav {
+    background: rgba(9, 7, 13, 0.65);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  /* Countdown digit block */
+  .digit-box {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0.03) 50%,
+      rgba(0, 0, 0, 0.25) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 18px 40px -15px rgba(0, 0, 0, 0.75),
+      0 0 35px -12px var(--theme-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .digit-box::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+
+  /* Animated metallic gradient text */
+  .text-shimmer {
+    background-image: linear-gradient(
+      110deg,
+      var(--theme-secondary) 0%,
+      var(--theme-accent) 28%,
+      #ffffff 50%,
+      var(--theme-primary) 72%,
+      var(--theme-secondary) 100%
+    );
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: premiumShimmer 5s linear infinite;
+  }
+
+  /* Primary glowing CTA button with light sweep */
+  .btn-premium {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
+    color: #09070d;
+    font-weight: 700;
+    box-shadow:
+      0 12px 30px -8px var(--theme-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .btn-premium::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.45),
+      transparent
+    );
+    transform: skewX(-20deg);
+    transition: left 0.55s ease;
+  }
+
+  .btn-premium:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 18px 40px -10px var(--theme-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    filter: brightness(1.05);
+  }
+
+  .btn-premium:hover::before {
+    left: 140%;
+  }
+
+  .btn-premium:active {
+    transform: translateY(0px) scale(0.98);
+  }
+
+  /* Secondary outline glass button */
+  .btn-glass {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .btn-glass:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: var(--theme-primary);
+    transform: translateY(-1px);
+  }
+
+  /* Subtle floating badge pill */
+  .badge-glow {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0 24px -6px var(--theme-glow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .glow-text {
+    text-shadow: 0 0 28px var(--theme-glow);
+  }
+
+  .animate-fade-up {
+    animation: fadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes premiumShimmer {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 220% center;
+  }
+}
+
+@keyframes fadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respect user motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer,
+  .animate-fade-up,
+  .animate-float-slow,
+  .animate-pulse-glow {
+    animation: none !important;
+  }
+}
