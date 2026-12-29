@@ -1,15 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Music, Volume2, VolumeX } from "lucide-react";
+import { Music, Sparkles, Volume2, VolumeX } from "lucide-react";
 
 type MusicTrack = "calm" | "party";
 
 const SOUND_KEY = "hny_sound_enabled";
 const TRACK_KEY = "hny_music_track";
 
+function playOneShot(src: string, volume = 0.45) {
+  try {
+    const sfx = new Audio(src);
+    sfx.volume = volume;
+    sfx.play().catch(() => {});
+  } catch {
+    // Ignore audio errors
+  }
+}
+
 export default function SoundToggle() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const enabledRef = useRef(false);
+  const lastTapRef = useRef(0);
+
   const [mounted, setMounted] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [track, setTrack] = useState<MusicTrack>("calm");
@@ -21,7 +34,44 @@ export default function SoundToggle() {
       setTrack(savedTrack);
     }
 
+    // Play firework.mp3 on background taps & scratch-pop.mp3 on button clicks (when ON)
+    const handlePointerDown = (e: PointerEvent) => {
+      if (!enabledRef.current) return;
+      const now = Date.now();
+      if (now - lastTapRef.current < 260) return;
+      lastTapRef.current = now;
+
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-sound-control]")) return;
+
+      if (target?.closest("button, a")) {
+        playOneShot("/audio/scratch-pop.mp3", 0.35);
+      } else {
+        playOneShot("/audio/firework.mp3", 0.42);
+      }
+    };
+
+    // Custom events for reveal, midnight bell, and countdown ticks
+    const onReveal = () => {
+      if (enabledRef.current) playOneShot("/audio/reveal.mp3", 0.55);
+    };
+    const onMidnight = () => {
+      if (enabledRef.current) playOneShot("/audio/midnight-bell.mp3", 0.7);
+    };
+    const onTick = () => {
+      if (enabledRef.current) playOneShot("/audio/countdown-tick.mp3", 0.45);
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("hny:reveal", onReveal);
+    window.addEventListener("hny:midnight", onMidnight);
+    window.addEventListener("hny:tick", onTick);
+
     return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("hny:reveal", onReveal);
+      window.removeEventListener("hny:midnight", onMidnight);
+      window.removeEventListener("hny:tick", onTick);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -41,7 +91,7 @@ export default function SoundToggle() {
 
     const audio = new Audio(src);
     audio.loop = true;
-    audio.volume = selectedTrack === "party" ? 0.34 : 0.38;
+    audio.volume = selectedTrack === "party" ? 0.32 : 0.36;
     audio.play().catch(() => {});
     audioRef.current = audio;
   };
@@ -49,9 +99,11 @@ export default function SoundToggle() {
   const handleToggleSound = () => {
     const next = !enabled;
     setEnabled(next);
+    enabledRef.current = next;
     window.localStorage.setItem(SOUND_KEY, next ? "true" : "false");
 
     if (next) {
+      playOneShot("/audio/reveal.mp3", 0.48);
       playTrack(track);
     } else if (audioRef.current) {
       audioRef.current.pause();
@@ -63,24 +115,46 @@ export default function SoundToggle() {
     setTrack(nextTrack);
     window.localStorage.setItem(TRACK_KEY, nextTrack);
     if (enabled) {
+      playOneShot("/audio/scratch-pop.mp3", 0.35);
       playTrack(nextTrack);
+    }
+  };
+
+  const handleBellChime = () => {
+    if (enabled) {
+      playOneShot("/audio/midnight-bell.mp3", 0.65);
     }
   };
 
   if (!mounted) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2">
+    <div
+      data-sound-control="true"
+      className="fixed bottom-4 right-4 z-40 flex items-center gap-2"
+    >
       {enabled && (
-        <button
-          type="button"
-          onClick={handleSwitchTrack}
-          className="btn-glass rounded-full px-3.5 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xl"
-          title="Switch music vibe"
-        >
-          <Music className="h-3.5 w-3.5 text-brand-primary" />
-          <span>{track === "party" ? "Party Vibe" : "Calm Luxury"}</span>
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={handleBellChime}
+            className="btn-glass rounded-full p-2.5 text-brand-accent shadow-xl"
+            title="Play Midnight Bell"
+            aria-label="Play Midnight Bell"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSwitchTrack}
+            className="btn-glass rounded-full px-3.5 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 shadow-xl"
+            title="Switch music vibe"
+          >
+            <Music className="h-3.5 w-3.5 text-brand-primary" />
+            <span>{track === "party" ? "Party Vibe" : "Calm Luxury"}</span>
+          </button>
+        </>
       )}
 
       <button
@@ -88,9 +162,7 @@ export default function SoundToggle() {
         onClick={handleToggleSound}
         aria-label={enabled ? "Mute celebration audio" : "Play celebration audio"}
         className={`rounded-full p-3 shadow-xl transition inline-flex items-center justify-center ${
-          enabled
-            ? "btn-premium"
-            : "btn-glass text-slate-200"
+          enabled ? "btn-premium" : "btn-glass text-slate-200"
         }`}
       >
         {enabled ? (
