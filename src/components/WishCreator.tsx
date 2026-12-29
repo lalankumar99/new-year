@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Check,
+  Clock,
   Copy,
   Gift,
   Link2,
+  Lock,
   Share2,
   Sparkles,
   Trash2,
+  Trophy,
   User,
   Users,
   Wand2,
@@ -28,6 +33,17 @@ import {
   type WishLanguage,
   type WishPayload,
 } from "@/lib/linkCodec";
+import {
+  appendToWishChain,
+  decodeWishChain,
+  encodeWishChain,
+  getLocalChain,
+  getSeasonGateStatus,
+  saveLocalChain,
+  type ChainEntry,
+  type SeasonGateStatus,
+} from "@/lib/seasonGate";
+import FirstWisherBoard from "@/components/FirstWisherBoard";
 
 interface WishCreatorProps {
   year: number;
@@ -51,6 +67,11 @@ const GROUP_PRESETS = [
 ];
 
 export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) {
+  const [mounted, setMounted] = useState(false);
+  const [gate, setGate] = useState<SeasonGateStatus>(() =>
+    getSeasonGateStatus(new Date(), false)
+  );
+  const [chainEntries, setChainEntries] = useState<ChainEntry[]>([]);
   const [isGroup, setIsGroup] = useState(false);
   const [fromName, setFromName] = useState("");
   const [toName, setToName] = useState("");
@@ -63,17 +84,30 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("https://happy-new-year-mu-ten.vercel.app");
 
-  // Auto-restore saved sender name & group students/friends list
+  // Auto-restore saved sender name, group roster, season gate & incoming First-Wisher chain
   useEffect(() => {
+    setMounted(true);
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
+      const params = new URLSearchParams(window.location.search);
+      const forceLive = params.get("preview") === "live";
+      setGate(getSeasonGateStatus(new Date(), forceLive));
+
+      const incomingChain = decodeWishChain(params.get("chain"));
+      if (incomingChain.length > 0) {
+        setChainEntries(incomingChain);
+      } else {
+        const localChain = getLocalChain(year);
+        if (localChain.length > 0) setChainEntries(localChain);
+      }
     }
+
     const savedName = getSavedUserDisplayName();
     if (savedName) setFromName(savedName);
 
     const savedRoster = getSavedGroupRoster();
     if (savedRoster) setMembersInput(savedRoster);
-  }, []);
+  }, [year]);
 
   const parsedMembers = useMemo(
     () => (isGroup ? parseGroupMembers(membersInput) : []),
@@ -141,6 +175,19 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     [origin, wishPayload]
   );
 
+  const buildTrackedShareUrl = (): string => {
+    const updatedChain = appendToWishChain(
+      chainEntries,
+      wishPayload.from,
+      wishPayload.to || (wishPayload.isGroup ? "All Group Members" : "Friend")
+    );
+    setChainEntries(updatedChain);
+    saveLocalChain(year, updatedChain);
+
+    const encodedChain = encodeWishChain(updatedChain);
+    return `${shortPreviewUrl}?chain=${encodedChain}`;
+  };
+
   const handleFromNameChange = (val: string) => {
     setFromName(val);
     if (val.trim()) saveUserDisplayName(val);
@@ -152,28 +199,75 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   };
 
   const handleCopy = async () => {
+    const finalUrl = buildTrackedShareUrl();
     try {
-      await navigator.clipboard.writeText(shortPreviewUrl);
+      await navigator.clipboard.writeText(finalUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      window.prompt("Copy your personalized New Year link:", shortPreviewUrl);
+      window.prompt("Copy your personalized New Year link:", finalUrl);
     }
   };
 
   const handleWhatsAppShare = () => {
-    const text = buildWhatsAppShareMessage(shortPreviewUrl, wishPayload);
+    const finalUrl = buildTrackedShareUrl();
+    const text = buildWhatsAppShareMessage(finalUrl, wishPayload);
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
+  // Year-Wise Season Lock (Jan 2 - Dec 21): Show LATE / WAIT card instead of Wish Creator
+  if (mounted && gate.mode !== "LIVE") {
+    return (
+      <section id="create-wish" className="w-full max-w-3xl mx-auto">
+        <div className="glass-card rounded-[2rem] border border-amber-400/25 bg-black/50 p-7 sm:p-10 text-center shadow-2xl">
+          <div className="mx-auto mb-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-amber-200">
+            <Lock className="h-3.5 w-3.5" />
+            <span>{gate.unlockLabel}</span>
+          </div>
+
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
+            {gate.headline}
+          </h2>
+
+          <p className="mx-auto max-w-lg text-sm sm:text-base leading-relaxed text-slate-300 mb-6">
+            {gate.subtext}
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-xs sm:text-sm font-bold text-amber-200">
+              <Clock className="h-4 w-4" />
+              अगला सीज़न: {gate.daysLeft} दिन बाकी
+            </span>
+            <Link
+              href="/capsule"
+              className="btn-premium inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-xs sm:text-sm"
+            >
+              Lock {gate.activeYear} Goals
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id="create-wish" className="w-full max-w-4xl mx-auto">
-      <div className="flex items-center gap-2 mb-4">
-        <Wand2 className="h-5 w-5 text-brand-primary" />
-        <h2 className="text-lg sm:text-xl font-bold text-white">
-          Create Personalized {year} Wish Link
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2">
+          <Wand2 className="h-5 w-5 text-brand-primary" />
+          <h2 className="text-lg sm:text-xl font-bold text-white">
+            Create Personalized {year} Wish Link
+          </h2>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-200">
+          <Trophy className="h-3.5 w-3.5" />
+          {chainEntries.length > 0
+            ? `Join #${chainEntries.length + 1} in First-Wisher Race`
+            : `Be #1 First Wisher • 1 Jan तक Live`}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -541,6 +635,17 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
           </div>
         </div>
       </div>
+
+      {/* Live First-Wisher Chain Board below creator (when active) */}
+      {chainEntries.length > 0 && (
+        <FirstWisherBoard
+          year={year}
+          initialChain={chainEntries}
+          showJoinButton={false}
+          primaryColor={activeTheme.primary}
+          accentColor={activeTheme.accent}
+        />
+      )}
     </section>
   );
 }
