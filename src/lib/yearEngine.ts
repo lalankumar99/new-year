@@ -45,7 +45,7 @@ export interface YearState {
   targetYear: number;
   displayYear: number;
   phase: SeasonPhase;
-  mode: "celebration" | "countdown"; // backward-compatible simple mode
+  mode: "celebration" | "countdown";
   badgeText: string;
   headline: string;
   subheadline: string;
@@ -54,6 +54,30 @@ export interface YearState {
   facts: YearFacts;
   seoTitle: string;
   seoDescription: string;
+}
+
+// India Standard Time (IST = UTC + 5 hours 30 minutes)
+const IST_OFFSET_MS = 5.5 * 3_600_000;
+
+/**
+ * Exact UTC timestamp for 1 January 00:00:00 AM IST of any given year
+ */
+export function getIstNewYearTimestamp(year: number): number {
+  return Date.UTC(year, 0, 1, 0, 0, 0, 0) - IST_OFFSET_MS;
+}
+
+/**
+ * Extract Year, Month (0-11), Date (1-31) in India Standard Time (IST)
+ * Works identically on Vercel UTC servers and Indian mobile browsers!
+ */
+function getIstParts(now: Date = new Date()) {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  return {
+    year: ist.getUTCFullYear(),
+    month: ist.getUTCMonth(), // 0 = Jan, 11 = Dec
+    date: ist.getUTCDate(),   // 1 - 31
+    day: ist.getUTCDay(),     // 0 = Sun, 6 = Sat
+  };
 }
 
 export const YEARLY_THEMES: YearlyTheme[] = [
@@ -166,12 +190,12 @@ export function getThemeCssVars(theme: YearlyTheme): Record<string, string> {
 }
 
 export function getYearFacts(now: Date = new Date()): YearFacts {
-  const year = now.getFullYear();
+  const { year } = getIstParts(now);
   const leap = isLeapYear(year);
   const totalDays = leap ? 366 : 365;
 
-  const startOfYear = new Date(year, 0, 1).getTime();
-  const endOfYear = new Date(year + 1, 0, 1).getTime();
+  const startOfYear = getIstNewYearTimestamp(year);
+  const endOfYear = getIstNewYearTimestamp(year + 1);
   const currentTs = now.getTime();
 
   const elapsedMs = Math.max(0, Math.min(currentTs - startOfYear, endOfYear - startOfYear));
@@ -179,12 +203,12 @@ export function getYearFacts(now: Date = new Date()): YearFacts {
   const daysRemaining = Math.max(0, totalDays - dayOfYear);
   const percentComplete = Number(((elapsedMs / (endOfYear - startOfYear)) * 100).toFixed(2));
 
-  const jan1 = new Date(year, 0, 1);
-  const dec31 = new Date(year, 11, 31);
+  const jan1Day = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+  const dec31Day = new Date(Date.UTC(year, 11, 31)).getUTCDay();
 
   let weekendsCount = 0;
   for (let d = 0; d < totalDays; d++) {
-    const day = new Date(year, 0, 1 + d).getDay();
+    const day = (jan1Day + d) % 7;
     if (day === 0 || day === 6) weekendsCount++;
   }
 
@@ -194,15 +218,14 @@ export function getYearFacts(now: Date = new Date()): YearFacts {
     dayOfYear,
     daysRemaining,
     percentComplete,
-    startsOnWeekday: WEEKDAYS[jan1.getDay()],
-    endsOnWeekday: WEEKDAYS[dec31.getDay()],
+    startsOnWeekday: WEEKDAYS[jan1Day],
+    endsOnWeekday: WEEKDAYS[dec31Day],
     weekendsCount,
   };
 }
 
 export function getSeasonPhase(now: Date = new Date()): SeasonPhase {
-  const month = now.getMonth(); // 0 = Jan, 11 = Dec
-  const date = now.getDate();
+  const { month, date } = getIstParts(now); // 100% India Standard Time
 
   if (month === 0 && date <= 15) return "celebration";
   if (month === 0 && date > 15) return "resolution";
@@ -212,7 +235,7 @@ export function getSeasonPhase(now: Date = new Date()): SeasonPhase {
 }
 
 export function getYearState(now: Date = new Date()): YearState {
-  const currentYear = now.getFullYear();
+  const { year: currentYear } = getIstParts(now);
   const phase = getSeasonPhase(now);
   const isCelebration = phase === "celebration";
 
@@ -221,14 +244,15 @@ export function getYearState(now: Date = new Date()): YearState {
   const theme = getThemeForYear(displayYear);
   const facts = getYearFacts(now);
 
-  const targetDate = new Date(targetYear, 0, 1, 0, 0, 0, 0);
+  // Exact 1 January 12:00:00 AM India Standard Time (IST)
+  const targetTimestamp = getIstNewYearTimestamp(targetYear);
 
   const copyByPhase: Record<
     SeasonPhase,
     { badgeText: string; headline: string; subheadline: string }
   > = {
     celebration: {
-      badgeText: `Celebrating ${displayYear}`,
+      badgeText: `Celebrating ${displayYear} • IST`,
       headline: `Happy New Year ${displayYear}`,
       subheadline: `Wishing you joy, success, and unforgettable moments all year long.`,
     },
@@ -243,7 +267,7 @@ export function getYearState(now: Date = new Date()): YearState {
       subheadline: `${facts.percentComplete}% of ${currentYear} is complete. Create wishes and greeting cards anytime.`,
     },
     hype: {
-      badgeText: `New Year Festival Season`,
+      badgeText: `New Year ${targetYear} Festival Season`,
       headline: `Welcome ${targetYear} Soon`,
       subheadline: `Create your personalized ${targetYear} WhatsApp wish link and HD greeting card now.`,
     },
@@ -265,7 +289,7 @@ export function getYearState(now: Date = new Date()): YearState {
     badgeText: copy.badgeText,
     headline: copy.headline,
     subheadline: copy.subheadline,
-    targetTimestamp: targetDate.getTime(),
+    targetTimestamp,
     theme,
     facts,
     seoTitle: `Happy New Year ${displayYear} | Live Countdown, Wishes & Card Studio`,
