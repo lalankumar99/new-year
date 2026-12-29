@@ -18,15 +18,18 @@ export async function generateMetadata({ params }: WishPageProps): Promise<Metad
   const state = getYearState();
 
   const year = payload?.year ?? state.displayYear;
-  const from = payload?.from ?? "A Friend";
-  const groupLabel = payload?.to || "the Whole Group";
+  const from = payload?.from ?? "Lalan Kumar";
+  const groupLabel = payload?.to || "All Group Members";
+  const memberCount = payload?.members?.length ?? 0;
 
   const title = payload?.isGroup
-    ? `${from} sent a ${year} Surprise Gift for ${groupLabel}!`
+    ? `🎁 ${from} to share ${groupLabel} — Click to open our ${year} surprise!`
     : `${from} sent you a Happy New Year ${year} Wish!`;
 
   const description = payload?.isGroup
-    ? `Tap to enter your name and reveal your personal ${year} Lucky Gift & Fortune from ${from}!`
+    ? memberCount > 0
+      ? `${memberCount} members ke naam ka personal ${year} Golden Scratch Gift andar hai! Apna naam tap karein aur apna surprise kholein.`
+      : `Click to open our ${year} surprise! Apna naam daalein aur ${from} ka bheja hua personal Golden Scratch Gift kholein.`
     : payload?.msg ||
       `Open this special personalized Happy New Year ${year} greeting card.`;
 
@@ -88,6 +91,8 @@ export default function WishPage({ params }: WishPageProps) {
     manifest.backgrounds.find((b) => b.id === payload.bgId) ??
     manifest.backgrounds[0];
 
+  const memberCount = payload.members?.length ?? 0;
+
   return (
     <div
       className="relative flex min-h-screen flex-col items-center justify-center px-4 py-14 overflow-hidden"
@@ -133,7 +138,9 @@ export default function WishPage({ params }: WishPageProps) {
             {payload.isGroup ? (
               <>
                 <Gift className="h-3.5 w-3.5" />
-                Group {payload.year} Surprise
+                {memberCount > 0
+                  ? `VIP Group Surprise • ${memberCount} Members`
+                  : `Group ${payload.year} Surprise`}
               </>
             ) : (
               <>
@@ -183,6 +190,7 @@ export default function WishPage({ params }: WishPageProps) {
             year={payload.year}
             senderName={payload.from}
             groupName={payload.to}
+            members={payload.members}
             lang={payload.lang}
             primaryColor={theme.primary}
             accentColor={theme.accent}
