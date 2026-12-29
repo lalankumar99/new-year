@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
@@ -8,6 +8,7 @@ import {
   Link2,
   Share2,
   Sparkles,
+  Trash2,
   User,
   Users,
   Wand2,
@@ -16,7 +17,17 @@ import wishesHi from "@/data/wishes-hi.json";
 import wishesEn from "@/data/wishes-en.json";
 import manifest from "@/data/assets-manifest.json";
 import { YEARLY_THEMES } from "@/lib/yearEngine";
-import { buildWishUrl, type WishLanguage } from "@/lib/linkCodec";
+import {
+  buildWhatsAppShareMessage,
+  buildWishUrl,
+  getSavedGroupRoster,
+  getSavedUserDisplayName,
+  parseGroupMembers,
+  saveGroupRoster,
+  saveUserDisplayName,
+  type WishLanguage,
+  type WishPayload,
+} from "@/lib/linkCodec";
 
 interface WishCreatorProps {
   year: number;
@@ -33,22 +44,41 @@ interface WishItem {
 const ALL_WISHES: WishItem[] = [...wishesHi, ...wishesEn];
 
 const GROUP_PRESETS = [
+  "All Group Members",
+  "College Students",
   "Friends Squad",
   "Family Group",
-  "College Group",
-  "Besties",
 ];
 
 export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) {
   const [isGroup, setIsGroup] = useState(false);
   const [fromName, setFromName] = useState("");
   const [toName, setToName] = useState("");
+  const [membersInput, setMembersInput] = useState("");
   const [lang, setLang] = useState<WishLanguage>("hi");
   const [themeId, setThemeId] = useState(defaultThemeId);
   const [bgId, setBgId] = useState(manifest.backgrounds[0]?.id ?? "bg-royal-night");
   const [selectedWishId, setSelectedWishId] = useState<string | null>(null);
   const [customMsg, setCustomMsg] = useState("");
   const [copied, setCopied] = useState(false);
+  const [origin, setOrigin] = useState("https://happy-new-year-mu-ten.vercel.app");
+
+  // Auto-restore saved sender name & group students/friends list
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+    }
+    const savedName = getSavedUserDisplayName();
+    if (savedName) setFromName(savedName);
+
+    const savedRoster = getSavedGroupRoster();
+    if (savedRoster) setMembersInput(savedRoster);
+  }, []);
+
+  const parsedMembers = useMemo(
+    () => (isGroup ? parseGroupMembers(membersInput) : []),
+    [isGroup, membersInput]
+  );
 
   const filteredWishes = useMemo(() => {
     return ALL_WISHES.filter((w) => w.lang === lang).map((w) => ({
@@ -76,14 +106,12 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     manifest.backgrounds.find((b) => b.id === bgId) ?? manifest.backgrounds[0];
 
   const resolvedTo = isGroup
-    ? toName.trim() || "Everyone"
+    ? toName.trim() || "All Group Members"
     : toName.trim() || undefined;
 
-  const shortPreviewUrl = useMemo(() => {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://your-site.vercel.app";
-    return buildWishUrl(origin, {
-      from: fromName.trim() || "Your Friend",
+  const wishPayload: WishPayload = useMemo(
+    () => ({
+      from: fromName.trim() || "Lalan Kumar",
       to: resolvedTo,
       msg: activeMessage,
       wishId: activeWishId,
@@ -92,8 +120,36 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
       bgId,
       lang,
       isGroup,
-    });
-  }, [fromName, resolvedTo, activeMessage, activeWishId, year, themeId, bgId, lang, isGroup]);
+      members: parsedMembers.length > 0 ? parsedMembers : undefined,
+    }),
+    [
+      fromName,
+      resolvedTo,
+      activeMessage,
+      activeWishId,
+      year,
+      themeId,
+      bgId,
+      lang,
+      isGroup,
+      parsedMembers,
+    ]
+  );
+
+  const shortPreviewUrl = useMemo(
+    () => buildWishUrl(origin, wishPayload),
+    [origin, wishPayload]
+  );
+
+  const handleFromNameChange = (val: string) => {
+    setFromName(val);
+    if (val.trim()) saveUserDisplayName(val);
+  };
+
+  const handleMembersChange = (val: string) => {
+    setMembersInput(val);
+    saveGroupRoster(val);
+  };
 
   const handleCopy = async () => {
     try {
@@ -106,13 +162,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   };
 
   const handleWhatsAppShare = () => {
-    const sender = fromName.trim() || "Your Friend";
-    const groupLabel = toName.trim() || "Group";
-
-    const text = isGroup
-      ? `🎁 *${sender}* ne poore *${groupLabel}* ke liye ek *${year} Surprise Gift* bheja hai! 🎉\n\nApna naam daal kar apna *${year}* Lucky Card kholein 👇\n${shortPreviewUrl}`
-      : `✨ *${sender}* ne aapke liye ek special *Happy New Year ${year}* wish bheji hai! 🎉\n\nDekhne ke liye click karein 👇\n${shortPreviewUrl}`;
-
+    const text = buildWhatsAppShareMessage(shortPreviewUrl, wishPayload);
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -150,7 +200,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
               type="button"
               onClick={() => {
                 setIsGroup(true);
-                if (!toName.trim()) setToName("Friends Squad");
+                if (!toName.trim()) setToName("All Group Members");
               }}
               className={`rounded-xl py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
                 isGroup
@@ -172,8 +222,8 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                 type="text"
                 maxLength={40}
                 value={fromName}
-                onChange={(e) => setFromName(e.target.value)}
-                placeholder="Jaise: Lalan"
+                onChange={(e) => handleFromNameChange(e.target.value)}
+                placeholder="Jaise: Lalan Kumar"
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
               />
             </div>
@@ -186,29 +236,77 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                 maxLength={40}
                 value={toName}
                 onChange={(e) => setToName(e.target.value)}
-                placeholder={isGroup ? "Jaise: Friends Squad" : "Jaise: Aman"}
+                placeholder={isGroup ? "Jaise: College Students" : "Jaise: Aman"}
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Quick Group Preset Pills */}
+          {/* Quick Group Preset Pills + VIP Student/Friend Roster */}
           {isGroup && (
-            <div className="flex flex-wrap gap-1.5">
-              {GROUP_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setToName(preset)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition ${
-                    toName === preset
-                      ? "border-brand-primary bg-white/15 text-white"
-                      : "border-white/10 bg-black/25 text-slate-300 hover:bg-white/10"
-                  }`}
-                >
-                  {preset}
-                </button>
-              ))}
+            <div className="space-y-3 rounded-2xl border border-white/10 bg-black/25 p-3.5">
+              <div className="flex flex-wrap gap-1.5">
+                {GROUP_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setToName(preset)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition ${
+                      toName === preset
+                        ? "border-brand-primary bg-white/15 text-white"
+                        : "border-white/10 bg-black/25 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-amber-200">
+                    Saare Friends / Students ke Naam (VIP Gift Wall)
+                  </label>
+                  {membersInput.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => handleMembersChange("")}
+                      className="inline-flex items-center gap-1 text-[11px] text-rose-300 hover:text-rose-200"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  value={membersInput}
+                  onChange={(e) => handleMembersChange(e.target.value)}
+                  placeholder="Comma se naam likhein: Aman, Rohit, Priya, Neha, Ankush..."
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+                />
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>
+                    {parsedMembers.length > 0
+                      ? `✅ ${parsedMembers.length} members add ho gaye (Auto-saved)`
+                      : "Khali chhodne par bhi koi apna naam daal kar gift khol sakega"}
+                  </span>
+                  <span>Max 45</span>
+                </div>
+
+                {parsedMembers.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                    {parsedMembers.map((member) => (
+                      <span
+                        key={member}
+                        className="rounded-full bg-amber-400/15 border border-amber-300/30 px-2.5 py-0.5 text-[11px] font-medium text-amber-100"
+                      >
+                        🎁 {member}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -357,7 +455,9 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
                 {isGroup ? (
                   <>
                     <Gift className="h-3 w-3" />
-                    Group Gift Mode
+                    {parsedMembers.length > 0
+                      ? `VIP Group (${parsedMembers.length} Members)`
+                      : "Group Gift Mode"}
                   </>
                 ) : (
                   <>
@@ -388,14 +488,16 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
               <p className="text-xs uppercase tracking-[0.2em] text-slate-300">
                 — From{" "}
                 <span className="font-bold" style={{ color: activeTheme.secondary }}>
-                  {fromName.trim() || "A Friend"}
+                  {fromName.trim() || "Lalan Kumar"}
                 </span>
               </p>
 
               {isGroup && (
                 <div className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-black/35 border border-white/15 px-3 py-1.5 text-[11px] text-slate-200">
                   <Gift className="h-3.5 w-3.5 text-brand-primary" />
-                  Includes Personal {year} Lucky Gift for Every Member
+                  {parsedMembers.length > 0
+                    ? `${parsedMembers.length} Members tap karke apna Personal Gift kholenge`
+                    : `Includes Personal ${year} Lucky Gift for Every Member`}
                 </div>
               )}
             </div>
