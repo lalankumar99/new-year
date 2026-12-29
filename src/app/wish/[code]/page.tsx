@@ -3,14 +3,17 @@ import Link from "next/link";
 import { ArrowLeft, Gift, Sparkles, Wand2 } from "lucide-react";
 import manifest from "@/data/assets-manifest.json";
 import { decodeWishPayload } from "@/lib/linkCodec";
+import { decodeWishChain, type ChainEntry } from "@/lib/seasonGate";
 import { YEARLY_THEMES, getYearState } from "@/lib/yearEngine";
 import FireworksCanvas from "@/components/FireworksCanvas";
 import GroupSurpriseReveal from "@/components/GroupSurpriseReveal";
+import FirstWisherBoard from "@/components/FirstWisherBoard";
 
 export const dynamic = "force-dynamic";
 
 interface WishPageProps {
   params: { code: string };
+  searchParams?: { chain?: string };
 }
 
 export async function generateMetadata({ params }: WishPageProps): Promise<Metadata> {
@@ -58,7 +61,7 @@ export async function generateMetadata({ params }: WishPageProps): Promise<Metad
   };
 }
 
-export default function WishPage({ params }: WishPageProps) {
+export default function WishPage({ params, searchParams }: WishPageProps) {
   const payload = decodeWishPayload(params.code);
   const state = getYearState();
 
@@ -92,6 +95,19 @@ export default function WishPage({ params }: WishPageProps) {
     manifest.backgrounds[0];
 
   const memberCount = payload.members?.length ?? 0;
+
+  // Decode First-Wisher Viral Chain from URL (?chain=...) or start #1 with sender
+  const parsedChain = decodeWishChain(searchParams?.chain);
+  const chainEntries: ChainEntry[] =
+    parsedChain.length > 0
+      ? parsedChain
+      : [
+          {
+            name: payload.from,
+            to: payload.to || (payload.isGroup ? "All Group Members" : "Friend"),
+            time: "First Wisher",
+          },
+        ];
 
   return (
     <div
@@ -197,6 +213,15 @@ export default function WishPage({ params }: WishPageProps) {
             glowColor={theme.glow}
           />
         )}
+
+        {/* First-Wisher Viral Chain Leaderboard (Auto-hides on 2 Jan!) */}
+        <FirstWisherBoard
+          year={payload.year}
+          initialChain={chainEntries}
+          showJoinButton
+          primaryColor={theme.primary}
+          accentColor={theme.accent}
+        />
 
         {/* Create Your Own CTA */}
         <div className="mt-6 text-center">
