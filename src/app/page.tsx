@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Bell,
+  BookOpen,
   Calendar,
   Flame,
   Lock,
@@ -14,6 +15,7 @@ import CountdownTimer from "@/components/CountdownTimer";
 import GlobalWave from "@/components/GlobalWave";
 import WishCreator from "@/components/WishCreator";
 import NotificationManager from "@/components/NotificationManager";
+import AboutAuthor from "@/components/AboutAuthor";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,10 @@ export default function HomePage() {
       {/* Sticky Glass Navigation */}
       <header className="glass-nav sticky top-0 z-30">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-extrabold tracking-tight">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 font-extrabold tracking-tight"
+          >
             <span
               className="flex h-8 w-8 items-center justify-center rounded-xl text-black shadow-lg"
               style={{
@@ -63,13 +68,13 @@ export default function HomePage() {
             <a href="#global-wave" className="hover:text-white transition">
               World Wave
             </a>
-            <a
-              href="#notifications"
-              className="hover:text-white transition inline-flex items-center gap-1"
+            <Link
+              href="/wishes"
+              className="hover:text-brand-accent transition inline-flex items-center gap-1"
             >
-              <Bell className="h-3.5 w-3.5" />
-              Alerts
-            </a>
+              <BookOpen className="h-3.5 w-3.5" />
+              Shayari
+            </Link>
             <Link
               href="/studio"
               className="hover:text-brand-accent transition inline-flex items-center gap-1"
@@ -84,6 +89,13 @@ export default function HomePage() {
               <Lock className="h-3.5 w-3.5" />
               Time Capsule
             </Link>
+            <a
+              href="#notifications"
+              className="hover:text-white transition inline-flex items-center gap-1"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              Alerts
+            </a>
           </nav>
 
           <a
@@ -97,11 +109,11 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-20">
+      <main className="relative z-10 flex-1 px-4 sm:px-6 pt-8 sm:pt-14 pb-20 space-y-14 sm:space-y-20">
         {/* Hero Section */}
         <section
           id="countdown"
-          className="mx-auto max-w-4xl text-center animate-fade-up"
+          className="scroll-mt-24 mx-auto max-w-4xl text-center animate-fade-up"
         >
           <div className="inline-flex items-center gap-2 badge-glow rounded-full px-4 py-1.5 text-[11px] sm:text-xs font-semibold text-brand-accent mb-5">
             <Flame className="h-3.5 w-3.5 shrink-0 text-brand-primary" />
@@ -163,7 +175,7 @@ export default function HomePage() {
         </section>
 
         {/* Auto-Calculated Year Facts */}
-        <section className="mx-auto max-w-4xl">
+        <section className="mx-auto max-w-4xl" aria-label="Year statistics">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               {
@@ -189,8 +201,8 @@ export default function HomePage() {
             ].map((stat) => (
               <div key={stat.label} className="glass-card rounded-2xl p-4 text-center">
                 <div className="text-[11px] font-medium text-slate-400 mb-1 flex items-center justify-center gap-1">
-                  <Calendar className="h-3 w-3 text-brand-primary" />
-                  {stat.label}
+                  <Calendar className="h-3 w-3 shrink-0 text-brand-primary" />
+                  <span className="truncate">{stat.label}</span>
                 </div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
                   {stat.value}
@@ -203,29 +215,50 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Zero-Server Wish Link Creator */}
-        <WishCreator
-          year={state.displayYear}
-          defaultThemeId={state.theme.id}
-        />
+        {/* Zero-Server Wish Link Creator (with VIP Group & Year-Wise First-Wisher Race) */}
+        <div id="create-wish" className="scroll-mt-24">
+          <WishCreator
+            year={state.displayYear}
+            defaultThemeId={state.theme.id}
+          />
+        </div>
 
         {/* Global New Year Timezone Wave */}
-        <section id="global-wave">
+        <section id="global-wave" className="scroll-mt-24">
           <GlobalWave targetYear={state.targetYear} />
         </section>
 
         {/* Only 1 January Notification Settings */}
-        <NotificationManager targetYear={state.targetYear} />
+        <div id="notifications" className="scroll-mt-24">
+          <NotificationManager targetYear={state.targetYear} />
+        </div>
+
+        {/* Creator's Hindi New Year Wish & About Author */}
+        <div className="scroll-mt-24">
+          <AboutAuthor year={state.displayYear} />
+        </div>
       </main>
 
       {/* Evergreen Footer */}
-      <footer className="relative z-10 border-t border-white/10 bg-black/30 backdrop-blur-md">
+      <footer className="relative z-10 border-t border-white/10 bg-black/35 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-3 px-4 py-6 text-xs text-slate-400 sm:px-6">
-          <p>
-            © {state.currentYear} Happy New Year Evergreen • Auto-updated for{" "}
-            <span className="font-semibold text-slate-200">{state.displayYear}</span>
+          <p className="text-center sm:text-left">
+            © {state.currentYear} Happy New Year Evergreen • By{" "}
+            <a
+              href="#about-author"
+              className="font-semibold text-amber-200 hover:text-amber-100 transition"
+            >
+              Lalan Kumar
+            </a>{" "}
+            • Auto-updated for{" "}
+            <span className="font-semibold text-slate-200">
+              {state.displayYear}
+            </span>
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link href="/wishes" className="hover:text-white transition">
+              Shayari Hub
+            </Link>
             <Link href="/studio" className="hover:text-white transition">
               Card Studio
             </Link>
@@ -234,6 +267,9 @@ export default function HomePage() {
             </Link>
             <a href="#notifications" className="hover:text-white transition">
               1 Jan Alerts
+            </a>
+            <a href="#about-author" className="hover:text-white transition">
+              Author
             </a>
           </div>
         </div>
