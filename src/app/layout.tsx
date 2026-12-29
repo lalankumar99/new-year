@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { Plus_Jakarta_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import { getThemeCssVars, getYearState } from "@/lib/yearEngine";
+import SoundToggle from "@/components/SoundToggle";
 import "./globals.css";
 import "@/styles/festive.css";
-
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -156,13 +156,17 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
 
-        {/* Pure CSS ultra-subtle grain overlay */}
+        {/* Subtle twinkling starlight & film grain */}
+        <div className="starlight-sky" aria-hidden="true" />
         <div className="noise-overlay" aria-hidden="true" />
 
         {/* Main app content */}
         <div className="relative z-10 flex min-h-screen flex-col">
           {children}
         </div>
+
+        {/* Global Floating Celebration Music Controller */}
+        <SoundToggle />
       </body>
     </html>
   );
