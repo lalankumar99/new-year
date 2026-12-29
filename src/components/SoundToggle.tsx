@@ -5,7 +5,7 @@ import { Music, Sparkles, Volume2, VolumeX } from "lucide-react";
 
 type MusicTrack = "calm" | "party";
 
-const SOUND_KEY = "hny_sound_enabled";
+const MUTED_KEY = "hny_sound_user_muted";
 const TRACK_KEY = "hny_music_track";
 
 function playOneShot(src: string, volume = 0.45) {
@@ -21,20 +21,84 @@ function playOneShot(src: string, volume = 0.45) {
 export default function SoundToggle() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const enabledRef = useRef(false);
+  const trackRef = useRef<MusicTrack>("calm");
   const lastTapRef = useRef(0);
 
   const [mounted, setMounted] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [track, setTrack] = useState<MusicTrack>("calm");
 
+  const startTrack = async (selectedTrack: MusicTrack): Promise<boolean> => {
+    const src =
+      selectedTrack === "party"
+        ? "/audio/party-vibe.mp3"
+        : "/audio/celebration.mp3";
+
+    try {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(src);
+      audio.loop = true;
+      audio.volume = selectedTrack === "party" ? 0.32 : 0.36;
+      audioRef.current = audio;
+
+      await audio.play();
+      enabledRef.current = true;
+      setEnabled(true);
+      return true;
+    } catch {
+      enabledRef.current = false;
+      setEnabled(false);
+      return false;
+    }
+  };
+
   useEffect(() => {
     setMounted(true);
+
     const savedTrack = window.localStorage.getItem(TRACK_KEY);
-    if (savedTrack === "party" || savedTrack === "calm") {
-      setTrack(savedTrack);
+    const initialTrack: MusicTrack =
+      savedTrack === "party" || savedTrack === "calm" ? savedTrack : "calm";
+    trackRef.current = initialTrack;
+    setTrack(initialTrack);
+
+    const userMuted = window.localStorage.getItem(MUTED_KEY) === "true";
+
+    // Unlock audio on very first touch/click if browser blocks direct autoplay
+    const unlockOnFirstGesture = () => {
+      if (window.localStorage.getItem(MUTED_KEY) === "true") {
+        removeUnlockListeners();
+        return;
+      }
+      if (!enabledRef.current) {
+        startTrack(trackRef.current).then((ok) => {
+          if (ok) removeUnlockListeners();
+        });
+      } else {
+        removeUnlockListeners();
+      }
+    };
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener("pointerdown", unlockOnFirstGesture);
+      window.removeEventListener("touchstart", unlockOnFirstGesture);
+      window.removeEventListener("keydown", unlockOnFirstGesture);
+    };
+
+    if (!userMuted) {
+      // 1) Try immediate autoplay on load
+      startTrack(initialTrack).then((started) => {
+        // 2) If browser blocked autoplay, auto-start on very first tap anywhere
+        if (!started) {
+          window.addEventListener("pointerdown", unlockOnFirstGesture, { passive: true });
+          window.addEventListener("touchstart", unlockOnFirstGesture, { passive: true });
+          window.addEventListener("keydown", unlockOnFirstGesture, { passive: true });
+        }
+      });
     }
 
-    // Play firework.mp3 on background taps & scratch-pop.mp3 on button clicks (when ON)
+    // Play firework.mp3 on background taps & scratch-pop.mp3 on button clicks
     const handlePointerDown = (e: PointerEvent) => {
       if (!enabledRef.current) return;
       const now = Date.now();
@@ -51,7 +115,6 @@ export default function SoundToggle() {
       }
     };
 
-    // Custom events for reveal, midnight bell, and countdown ticks
     const onReveal = () => {
       if (enabledRef.current) playOneShot("/audio/reveal.mp3", 0.55);
     };
@@ -68,6 +131,7 @@ export default function SoundToggle() {
     window.addEventListener("hny:tick", onTick);
 
     return () => {
+      removeUnlockListeners();
       window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("hny:reveal", onReveal);
       window.removeEventListener("hny:midnight", onMidnight);
@@ -79,44 +143,27 @@ export default function SoundToggle() {
     };
   }, []);
 
-  const playTrack = (selectedTrack: MusicTrack) => {
-    const src =
-      selectedTrack === "party"
-        ? "/audio/party-vibe.mp3"
-        : "/audio/celebration.mp3";
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
-
-    const audio = new Audio(src);
-    audio.loop = true;
-    audio.volume = selectedTrack === "party" ? 0.32 : 0.36;
-    audio.play().catch(() => {});
-    audioRef.current = audio;
-  };
-
   const handleToggleSound = () => {
-    const next = !enabled;
-    setEnabled(next);
-    enabledRef.current = next;
-    window.localStorage.setItem(SOUND_KEY, next ? "true" : "false");
-
-    if (next) {
+    if (enabled) {
+      enabledRef.current = false;
+      setEnabled(false);
+      window.localStorage.setItem(MUTED_KEY, "true");
+      if (audioRef.current) audioRef.current.pause();
+    } else {
+      window.localStorage.setItem(MUTED_KEY, "false");
       playOneShot("/audio/reveal.mp3", 0.48);
-      playTrack(track);
-    } else if (audioRef.current) {
-      audioRef.current.pause();
+      startTrack(trackRef.current);
     }
   };
 
   const handleSwitchTrack = () => {
     const nextTrack: MusicTrack = track === "calm" ? "party" : "calm";
+    trackRef.current = nextTrack;
     setTrack(nextTrack);
     window.localStorage.setItem(TRACK_KEY, nextTrack);
     if (enabled) {
       playOneShot("/audio/scratch-pop.mp3", 0.35);
-      playTrack(nextTrack);
+      startTrack(nextTrack);
     }
   };
 
