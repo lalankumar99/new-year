@@ -42,6 +42,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: baseUrl,
+    alternates: {
+      canonical: "/",
+    },
+    verification: {
+      google: "qmiuroKf1Xy9ijrr8yPOX2bOWNf5dq0rotrcxMCgvFg",
+    },
     applicationName: `Happy New Year ${state.displayYear}`,
     title: {
       default: state.seoTitle,
