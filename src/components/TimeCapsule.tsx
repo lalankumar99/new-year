@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   Download,
   Eye,
   EyeOff,
+  Link2,
   Lock,
   Plus,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Unlock,
+  Upload,
 } from "lucide-react";
 import { YEARLY_THEMES } from "@/lib/yearEngine";
+import {
+  getSavedUserDisplayName,
+  requestPersistentStorage,
+  saveUserDisplayName,
+} from "@/lib/linkCodec";
 
 interface TimeCapsuleProps {
   year: number;
@@ -29,6 +38,9 @@ interface CapsuleItem {
 }
 
 const STORAGE_KEY = "hny_time_capsules_v1";
+const IDB_NAME = "hny_lifetime_vault_db";
+const IDB_STORE = "capsules";
+const IDB_KEY = "all_capsules";
 
 const CATEGORIES = [
   "Career & Study",
@@ -37,6 +49,67 @@ const CATEGORIES = [
   "Personal Growth",
   "Family & Love",
 ];
+
+// --- IndexedDB Mirror Helpers (Extra safety layer beyond localStorage) ---
+function openVaultDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function saveToIndexedDb(items: CapsuleItem[]): Promise<void> {
+  const db = await openVaultDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(items, IDB_KEY);
+  } catch {
+    // Ignore IDB errors in restricted modes
+  }
+}
+
+async function loadFromIndexedDb(): Promise<CapsuleItem[] | null> {
+  const db = await openVaultDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+      req.onsuccess = () => {
+        resolve(Array.isArray(req.result) ? (req.result as CapsuleItem[]) : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function mergeCapsules(primary: CapsuleItem[], incoming: CapsuleItem[]): CapsuleItem[] {
+  const seen = new Set<string>();
+  const merged: CapsuleItem[] = [];
+  for (const item of [...primary, ...incoming]) {
+    if (!item || !item.id || !item.goal) continue;
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 
 function wrapLines(
   ctx: CanvasRenderingContext2D,
@@ -66,33 +139,83 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
   const [author, setAuthor] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [goal, setGoal] = useState("");
-  const [unlockMode, setUnlockMode] = useState<"nextYear" | "midYear">("nextYear");
+  const [unlockMode, setUnlockMode] = useState<"nextYear" | "midYear" | "twoYears">(
+    "nextYear"
+  );
   const [peekingIds, setPeekingIds] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const theme =
     YEARLY_THEMES.find((t) => t.id === defaultThemeId) ?? YEARLY_THEMES[0];
-
-  useEffect(() => {
-    setMounted(true);
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as CapsuleItem[];
-        if (Array.isArray(parsed)) setCapsules(parsed);
-      }
-    } catch {
-      // Ignore corrupt storage
-    }
-  }, []);
 
   const persist = (next: CapsuleItem[]) => {
     setCapsules(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      requestPersistentStorage();
     } catch {
       // Ignore quota issues
     }
+    void saveToIndexedDb(next);
+  };
+
+  useEffect(() => {
+    setMounted(true);
+    requestPersistentStorage();
+
+    const savedName = getSavedUserDisplayName();
+    if (savedName) setAuthor(savedName);
+
+    const initVault = async () => {
+      let localList: CapsuleItem[] = [];
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as CapsuleItem[];
+          if (Array.isArray(parsed)) localList = parsed;
+        }
+      } catch {
+        // Ignore corrupt localStorage
+      }
+
+      const idbList = (await loadFromIndexedDb()) || [];
+      let combined = mergeCapsules(localList, idbList);
+
+      // Check if opened via Private Magic Vault Restore Link (#vault=...)
+      if (typeof window !== "undefined" && window.location.hash.startsWith("#vault=")) {
+        try {
+          const encoded = window.location.hash.slice(7);
+          const jsonStr = decodeURIComponent(escape(window.atob(encoded)));
+          const restored = JSON.parse(jsonStr) as CapsuleItem[];
+          if (Array.isArray(restored) && restored.length > 0) {
+            combined = mergeCapsules(restored, combined);
+            setNotice(`✅ ${restored.length} Time Capsule(s) Magic Link se restore ho gaye!`);
+            window.history.replaceState(null, "", window.location.pathname);
+          }
+        } catch {
+          // Ignore malformed hash
+        }
+      }
+
+      if (combined.length > 0) {
+        setCapsules(combined);
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(combined));
+        } catch {
+          // Ignore
+        }
+        void saveToIndexedDb(combined);
+      }
+    };
+
+    void initVault();
+  }, []);
+
+  const handleAuthorChange = (val: string) => {
+    setAuthor(val);
+    if (val.trim()) saveUserDisplayName(val);
   };
 
   const handleLockCapsule = () => {
@@ -103,11 +226,15 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     }
 
     const unlockDate =
-      unlockMode === "midYear" ? `${year}-07-01` : `${year + 1}-01-01`;
+      unlockMode === "midYear"
+        ? `${year}-07-01`
+        : unlockMode === "twoYears"
+          ? `${year + 2}-01-01`
+          : `${year + 1}-01-01`;
 
     const item: CapsuleItem = {
       id: `cap-${Date.now()}`,
-      author: author.trim() || "Me",
+      author: author.trim() || "Lalan Kumar",
       category,
       goal: cleanGoal.slice(0, 320),
       year,
@@ -117,7 +244,7 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
 
     persist([item, ...capsules]);
     setGoal("");
-    setNotice(`Time Capsule ${unlockDate} tak lock ho gaya!`);
+    setNotice(`🔒 Time Capsule ${unlockDate} tak permanently save & lock ho gaya!`);
   };
 
   const handleDelete = (id: string) => {
@@ -138,6 +265,45 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     a.download = `new-year-${year}-time-capsules.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setNotice("✅ Backup JSON download ho gaya!");
+  };
+
+  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as CapsuleItem[];
+        if (Array.isArray(parsed)) {
+          const merged = mergeCapsules(parsed, capsules);
+          persist(merged);
+          setNotice(`✅ ${parsed.length} capsule(s) backup se restore ho gaye!`);
+        }
+      } catch {
+        setNotice("Galat JSON file hai. Sahi backup file chunein.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleCopyMagicVaultLink = async () => {
+    if (capsules.length === 0 || typeof window === "undefined") return;
+    try {
+      const encoded = window.btoa(
+        unescape(encodeURIComponent(JSON.stringify(capsules)))
+      );
+      const magicUrl = `${window.location.origin}/capsule#vault=${encoded}`;
+      await navigator.clipboard.writeText(magicUrl);
+      setLinkCopied(true);
+      setNotice(
+        "🔗 Private Vault Link copy ho gaya! Isse apne WhatsApp 'Message Yourself' mein save kar lein — naye phone par bhi data wapas aa jaayega."
+      );
+      window.setTimeout(() => setLinkCopied(false), 2600);
+    } catch {
+      setNotice("Link copy nahi ho paya, Backup JSON use karein.");
+    }
   };
 
   const handleDownloadCertificate = (item: CapsuleItem) => {
@@ -149,7 +315,6 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Background
     const bg = ctx.createLinearGradient(0, 0, w, h);
     bg.addColorStop(0, theme.bg);
     bg.addColorStop(0.5, theme.surface);
@@ -157,14 +322,12 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Ambient glow
     const glow = ctx.createRadialGradient(w / 2, 340, 40, w / 2, 340, 620);
     glow.addColorStop(0, `${theme.primary}44`);
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
-    // Luxury borders
     ctx.strokeStyle = theme.primary;
     ctx.lineWidth = 10;
     ctx.strokeRect(48, 48, w - 96, h - 96);
@@ -176,7 +339,6 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    // Header
     ctx.fillStyle = theme.accent;
     ctx.font = "700 30px sans-serif";
     ctx.fillText(`TIME CAPSULE • ${item.year}`, w / 2, 170);
@@ -189,11 +351,9 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     ctx.font = "700 32px sans-serif";
     ctx.fillText(item.category.toUpperCase(), w / 2, 335);
 
-    // Divider
     ctx.fillStyle = `${theme.primary}99`;
     ctx.fillRect(w / 2 - 120, 390, 240, 4);
 
-    // Goal text
     ctx.fillStyle = "#f1f5f9";
     ctx.font = "500 42px sans-serif";
     const lines = wrapLines(ctx, `“${item.goal}”`, w - 220);
@@ -202,7 +362,6 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
       ctx.fillText(line, w / 2, startY + idx * 64);
     });
 
-    // Footer metadata
     ctx.fillStyle = "#94a3b8";
     ctx.font = "600 28px sans-serif";
     ctx.fillText(`SEALED BY: ${item.author.toUpperCase()}`, w / 2, h - 255);
@@ -227,11 +386,17 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Create & Lock Form */}
       <div className="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Lock className="h-5 w-5 text-brand-primary" />
-          <h2 className="text-lg font-bold text-white">
-            Lock a {year} Promise
-          </h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="h-5 w-5 text-brand-primary" />
+            <h2 className="text-lg font-bold text-white">
+              Lock a {year} Promise
+            </h2>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
+            <ShieldCheck className="h-3 w-3" />
+            Auto-Saved
+          </span>
         </div>
 
         <div>
@@ -242,8 +407,8 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
             type="text"
             maxLength={36}
             value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            placeholder="Jaise: Lalan"
+            onChange={(e) => handleAuthorChange(e.target.value)}
+            placeholder="Jaise: Lalan Kumar"
             className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
           />
         </div>
@@ -288,7 +453,18 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
           <label className="block text-xs font-semibold text-slate-300 mb-1.5">
             Kab Unlock Ho?
           </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setUnlockMode("midYear")}
+              className={`rounded-xl py-2.5 text-xs font-bold border transition ${
+                unlockMode === "midYear"
+                  ? "bg-brand-primary text-black border-brand-primary"
+                  : "bg-white/5 text-slate-300 border-white/10"
+              }`}
+            >
+              1 Jul {year}
+            </button>
             <button
               type="button"
               onClick={() => setUnlockMode("nextYear")}
@@ -302,14 +478,14 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
             </button>
             <button
               type="button"
-              onClick={() => setUnlockMode("midYear")}
+              onClick={() => setUnlockMode("twoYears")}
               className={`rounded-xl py-2.5 text-xs font-bold border transition ${
-                unlockMode === "midYear"
+                unlockMode === "twoYears"
                   ? "bg-brand-primary text-black border-brand-primary"
                   : "bg-white/5 text-slate-300 border-white/10"
               }`}
             >
-              1 July {year}
+              1 Jan {year + 2}
             </button>
           </div>
         </div>
@@ -323,7 +499,7 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
           Seal &amp; Lock Time Capsule
         </button>
 
-        {notice && <p className="text-xs text-brand-accent">{notice}</p>}
+        {notice && <p className="text-xs leading-relaxed text-brand-accent">{notice}</p>}
       </div>
 
       {/* Saved Capsules Vault */}
@@ -336,15 +512,55 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
             </h2>
           </div>
 
-          {mounted && capsules.length > 0 && (
-            <button
-              type="button"
-              onClick={handleExportBackup}
-              className="btn-glass rounded-xl px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Download className="h-3.5 w-3.5 text-brand-primary" />
-              Backup JSON
-            </button>
+          {mounted && (
+            <div className="flex flex-wrap items-center gap-2">
+              {capsules.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopyMagicVaultLink}
+                    className="btn-glass rounded-xl px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    {linkCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        Vault Link Copied
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-3.5 w-3.5 text-brand-primary" />
+                        Vault Link
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    className="btn-glass rounded-xl px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="h-3.5 w-3.5 text-brand-primary" />
+                    Backup
+                  </button>
+                </>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json"
+                onChange={handleImportBackup}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="btn-glass rounded-xl px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                Restore
+              </button>
+            </div>
           )}
         </div>
 
@@ -352,8 +568,8 @@ export default function TimeCapsule({ year, defaultThemeId }: TimeCapsuleProps) 
           <div className="glass-card rounded-3xl p-8 text-center">
             <Lock className="mx-auto h-8 w-8 text-slate-500 mb-3" />
             <p className="text-sm text-slate-300">
-              Abhi koi Time Capsule lock nahi hai. Apna pehla {year} goal lock karein—ye
-              100% aapke device mein private rahega.
+              Abhi koi Time Capsule lock nahi hai. Apna pehla {year} goal lock karein — ye
+              localStorage + IndexedDB mein permanently safe rahega.
             </p>
           </div>
         )}
