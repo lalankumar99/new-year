@@ -15,10 +15,16 @@ export interface WishPayload {
   bgId?: string;         // Background ID
   lang: WishLanguage;
   isGroup?: boolean;     // true = WhatsApp Group Surprise Mode
+  members?: string[];    // VIP Group Roster (saare friends/students ke naam)
 }
 
 const MAX_NAME_LEN = 40;
 const MAX_MSG_LEN = 240;
+const MAX_MEMBERS = 45;
+const MAX_MEMBER_NAME_LEN = 24;
+
+const PROFILE_STORAGE_KEY = "hny_user_profile_v1";
+const GROUP_ROSTER_KEY = "hny_saved_group_members_v1";
 
 const ALL_PRESET_WISHES = [...wishesHi, ...wishesEn];
 
@@ -28,7 +34,13 @@ function cleanText(value: string | undefined, maxLen: number): string {
 }
 
 function toSafeSlug(value: string): string {
-  return encodeURIComponent(value.trim().replace(/\s+/g, "-").slice(0, MAX_NAME_LEN));
+  return encodeURIComponent(
+    value
+      .replace(/[~,]/g, " ")
+      .trim()
+      .replace(/\s+/g, "-")
+      .slice(0, MAX_NAME_LEN)
+  );
 }
 
 function fromSafeSlug(value: string): string {
@@ -37,6 +49,27 @@ function fromSafeSlug(value: string): string {
   } catch {
     return value.replace(/-/g, " ").trim();
   }
+}
+
+/**
+ * Comma ya new-line se diye gaye students/friends ke naam clean & deduplicate karta hai (max 45)
+ */
+export function parseGroupMembers(raw: string | undefined): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const part of raw.split(/[,\n]+/)) {
+    const cleaned = cleanText(part.replace(/[~|,]/g, " "), MAX_MEMBER_NAME_LEN);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(cleaned);
+    }
+    if (result.length >= MAX_MEMBERS) break;
+  }
+  return result;
 }
 
 function findPresetWish(id: string) {
@@ -91,10 +124,14 @@ export function encodeWishPayload(payload: WishPayload): string {
 
   const thIdx = getThemeIndex(payload.themeId);
   const bgIdx = getBgIndex(payload.bgId);
+  const cleanMembers = payload.isGroup
+    ? parseGroupMembers((payload.members || []).join(","))
+    : [];
 
   // V2 ULTRA-SHORT FORMAT (for preset shayari)
-  // Single: From~To~wishId~YYTB
-  // Group:  From~GroupName~wishId~YYTB~g
+  // Single:    From~To~wishId~YYTB
+  // Group:     From~GroupName~wishId~YYTB~g
+  // VIP Group: From~GroupName~wishId~YYTB~g~m:Aman,Rohit,Priya
   const matchedPreset = payload.wishId
     ? findPresetWish(payload.wishId)
     : ALL_PRESET_WISHES.find(
@@ -105,11 +142,16 @@ export function encodeWishPayload(payload: WishPayload): string {
     const yy = String(year).slice(-2);
     const meta = `${yy}${thIdx}${bgIdx}`;
     const groupSuffix = payload.isGroup ? "~g" : "";
-    return `${toSafeSlug(from)}~${to ? toSafeSlug(to) : ""}~${matchedPreset.id}~${meta}${groupSuffix}`;
+    const memberSuffix =
+      payload.isGroup && cleanMembers.length > 0
+        ? `~m:${cleanMembers.map((m) => toSafeSlug(m)).join(",")}`
+        : "";
+
+    return `${toSafeSlug(from)}~${to ? toSafeSlug(to) : ""}~${matchedPreset.id}~${meta}${groupSuffix}${memberSuffix}`;
   }
 
-  // COMPACT BASE64 FALLBACK (only when user types a custom message)
-  const compact: Record<string, string | number> = {
+  // COMPACT BASE64 FALLBACK (when user types a custom message)
+  const compact: Record<string, string | number | string[]> = {
     f: from,
     t: to,
     m: cleanText(payload.msg, MAX_MSG_LEN),
@@ -118,6 +160,7 @@ export function encodeWishPayload(payload: WishPayload): string {
     l: payload.lang || "hi",
   };
   if (payload.isGroup) compact.g = 1;
+  if (cleanMembers.length > 0) compact.r = cleanMembers;
 
   const bytes = new TextEncoder().encode(JSON.stringify(compact));
   return bytesToBase64Url(bytes);
@@ -125,7 +168,7 @@ export function encodeWishPayload(payload: WishPayload): string {
 
 export function decodeWishPayload(code: string): WishPayload | null {
   try {
-    if (!code || typeof code !== "string" || code.length > 1500) {
+    if (!code || typeof code !== "string" || code.length > 4000) {
       return null;
     }
 
@@ -141,7 +184,7 @@ export function decodeWishPayload(code: string): WishPayload | null {
     if (decodedRaw.includes("~")) {
       const parts = decodedRaw.split("~");
       if (parts.length >= 4) {
-        const [rawFrom, rawTo, wishId, meta, flag] = parts;
+        const [rawFrom, rawTo, wishId, meta] = parts;
         const preset = findPresetWish(wishId);
         if (!preset) return null;
 
@@ -160,6 +203,24 @@ export function decodeWishPayload(code: string): WishPayload | null {
             ? preset.lang
             : "hi";
 
+        let isGroup = false;
+        let members: string[] = [];
+
+        for (let i = 4; i < parts.length; i++) {
+          const seg = parts[i];
+          if (seg === "g") {
+            isGroup = true;
+          } else if (seg.startsWith("m:")) {
+            isGroup = true;
+            const rawList = seg
+              .slice(2)
+              .split(",")
+              .map((s) => fromSafeSlug(s))
+              .join(",");
+            members = parseGroupMembers(rawList);
+          }
+        }
+
         return {
           from: cleanText(fromSafeSlug(rawFrom), MAX_NAME_LEN) || "A Friend",
           to: rawTo ? cleanText(fromSafeSlug(rawTo), MAX_NAME_LEN) : undefined,
@@ -169,7 +230,8 @@ export function decodeWishPayload(code: string): WishPayload | null {
           themeId: theme.id,
           bgId: bg?.id,
           lang,
-          isGroup: flag === "g",
+          isGroup,
+          members: members.length > 0 ? members : undefined,
         };
       }
     }
@@ -187,6 +249,7 @@ export function decodeWishPayload(code: string): WishPayload | null {
       k?: string;
       l?: string;
       g?: number;
+      r?: string[];
     };
 
     const lang: WishLanguage =
@@ -211,6 +274,10 @@ export function decodeWishPayload(code: string): WishPayload | null {
       parsed.bg ||
       (Number.isFinite(kBgIdx) ? manifest.backgrounds[kBgIdx]?.id : undefined);
 
+    const members = Array.isArray(parsed.r)
+      ? parseGroupMembers(parsed.r.join(","))
+      : [];
+
     return {
       from: cleanText(parsed.f, MAX_NAME_LEN) || "A Friend",
       to: cleanText(parsed.t, MAX_NAME_LEN) || undefined,
@@ -219,7 +286,8 @@ export function decodeWishPayload(code: string): WishPayload | null {
       themeId,
       bgId,
       lang,
-      isGroup: parsed.g === 1,
+      isGroup: parsed.g === 1 || members.length > 0,
+      members: members.length > 0 ? members : undefined,
     };
   } catch {
     return null;
@@ -230,4 +298,83 @@ export function buildWishUrl(baseUrl: string, payload: WishPayload): string {
   const cleanBase = baseUrl.replace(/\/+$/, "");
   const code = encodeWishPayload(payload);
   return `${cleanBase}/wish/${code}`;
+}
+
+/**
+ * High-converting WhatsApp Share Message (Group & Personal)
+ */
+export function buildWhatsAppShareMessage(url: string, payload: WishPayload): string {
+  const sender = cleanText(payload.from, MAX_NAME_LEN) || "Lalan Kumar";
+  const year = payload.year || new Date().getFullYear() + 1;
+
+  if (payload.isGroup) {
+    const groupTarget = payload.to ? `*${payload.to}*` : "*All Group Members*";
+    const countLine =
+      payload.members && payload.members.length > 0
+        ? `🎉 *${payload.members.length} members* ke naam ka personal surprise andar hai!\n`
+        : "";
+
+    return (
+      `🎁 *${sender}* to share ${groupTarget} — Happy New Year ${year} Surprise! ✨\n` +
+      countLine +
+      `👇 *Click to open our surprise* (Apna naam tap karein aur apna Golden Gift kholein):\n` +
+      `${url}`
+    );
+  }
+
+  const receiver = payload.to ? `*${payload.to}*, ` : "";
+  return (
+    `🎁 ${receiver}*${sender}* ne aapke liye Happy New Year ${year} ka ek special Golden Scratch Surprise bheja hai! ✨\n` +
+    `👇 Touch karke apna surprise kholein:\n` +
+    `${url}`
+  );
+}
+
+/**
+ * Persistent Local Storage Helpers (Site band karne ke baad bhi data safe rahega)
+ */
+export function requestPersistentStorage(): void {
+  if (typeof navigator !== "undefined" && navigator.storage?.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+}
+
+export function saveUserDisplayName(name: string): void {
+  if (typeof window === "undefined") return;
+  const clean = cleanText(name, MAX_NAME_LEN);
+  if (!clean) return;
+  try {
+    window.localStorage.setItem(PROFILE_STORAGE_KEY, clean);
+    requestPersistentStorage();
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+export function getSavedUserDisplayName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(PROFILE_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveGroupRoster(rawNames: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GROUP_ROSTER_KEY, rawNames);
+    requestPersistentStorage();
+  } catch {
+    // Ignore
+  }
+}
+
+export function getSavedGroupRoster(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(GROUP_ROSTER_KEY) || "";
+  } catch {
+    return "";
+  }
 }
