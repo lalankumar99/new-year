@@ -4,6 +4,18 @@ import {
   type PosterAspect,
   type PosterTemplate,
 } from "@/data/posterThemes";
+import {
+  archPath,
+  createMetallicGradient,
+  drawEditorialBorder,
+  drawGlassCard,
+  drawOrnamentalDivider,
+  drawSubtleSparkles,
+  fitSingleLineFont,
+  hasDevanagari,
+  roundRectPath,
+  wrapLines,
+} from "@/lib/posterDecor";
 
 export interface PosterRenderOptions {
   template: PosterTemplate;
@@ -43,101 +55,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function hasDevanagari(text: string): boolean {
-  return /[\u0900-\u097F]/.test(text);
-}
-
-function roundRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
-function archPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-) {
-  const r = w / 2;
-  const bottomR = Math.min(26, w * 0.14);
-  ctx.beginPath();
-  ctx.moveTo(x, y + r);
-  ctx.arc(x + r, y + r, r, Math.PI, 0, false);
-  ctx.lineTo(x + w, y + h - bottomR);
-  ctx.arcTo(x + w, y + h, x + w - bottomR, y + h, bottomR);
-  ctx.lineTo(x + bottomR, y + h);
-  ctx.arcTo(x, y + h, x, y + h - bottomR, bottomR);
-  ctx.closePath();
-}
-
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const paragraphs = text
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .map((p) => p.trim())
-    .filter(Boolean);
-
-  const lines: string[] = [];
-
-  for (const para of paragraphs) {
-    const words = para.split(/\s+/);
-    let current = "";
-
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width <= maxWidth) {
-        current = candidate;
-      } else {
-        if (current) lines.push(current);
-        current = word;
-        if (lines.length >= maxLines) break;
-      }
-    }
-    if (current && lines.length < maxLines) {
-      lines.push(current);
-    }
-    if (lines.length >= maxLines) break;
-  }
-
-  return lines.slice(0, maxLines);
-}
-
-function createMetallicGradient(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  yTop: number,
-  yBottom: number,
-  stops: [string, string, string]
-): CanvasGradient {
-  const grad = ctx.createLinearGradient(x, yTop, x, yBottom);
-  grad.addColorStop(0, stops[0]);
-  grad.addColorStop(0.52, stops[1]);
-  grad.addColorStop(1, stops[2]);
-  return grad;
-}
-
 /**
- * Draws background with subtle 1.10x cover crop biased slightly upward-left
- * so any tiny corner mark is cleanly cropped outside the exported poster.
+ * Draws background with 1.16x cover crop biased toward top-left
+ * so the bottom-right corner mark is 100% outside all aspect ratios (4:5, 9:16, 16:9).
  */
 function drawSmartBackground(
   ctx: CanvasRenderingContext2D,
@@ -145,17 +65,16 @@ function drawSmartBackground(
   w: number,
   h: number,
   focalY: number
-) {
+): void {
   const baseScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-  const scale = baseScale * 1.1;
+  const scale = baseScale * 1.16;
   const drawW = img.naturalWidth * scale;
   const drawH = img.naturalHeight * scale;
 
-  // Bias slightly left & up to keep the bottom-right corner outside canvas
   const extraX = drawW - w;
   const extraY = drawH - h;
-  const dx = -extraX * 0.28;
-  const dy = -extraY * Math.min(0.45, Math.max(0.12, focalY * 0.6));
+  const dx = -extraX * 0.1;
+  const dy = -extraY * Math.min(0.22, Math.max(0.08, focalY * 0.34));
 
   ctx.save();
   ctx.imageSmoothingEnabled = true;
@@ -170,12 +89,11 @@ function drawCinematicScrim(
   h: number,
   scrimRgb: string,
   isWide: boolean
-) {
-  // 1. Vertical atmospheric gradient for crisp text contrast
+): void {
   const vGrad = ctx.createLinearGradient(0, 0, 0, h);
   if (isWide) {
-    vGrad.addColorStop(0, `rgba(${scrimRgb}, 0.28)`);
-    vGrad.addColorStop(0.45, `rgba(${scrimRgb}, 0.48)`);
+    vGrad.addColorStop(0, `rgba(${scrimRgb}, 0.26)`);
+    vGrad.addColorStop(0.45, `rgba(${scrimRgb}, 0.46)`);
     vGrad.addColorStop(1, `rgba(${scrimRgb}, 0.78)`);
   } else {
     vGrad.addColorStop(0, `rgba(${scrimRgb}, 0.18)`);
@@ -186,7 +104,6 @@ function drawCinematicScrim(
   ctx.fillStyle = vGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Soft edge vignette
   const rad = ctx.createRadialGradient(
     w / 2,
     h * 0.45,
@@ -201,76 +118,6 @@ function drawCinematicScrim(
   ctx.fillRect(0, 0, w, h);
 }
 
-function drawEditorialBorder(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  accent: string
-) {
-  const inset = Math.round(Math.min(w, h) * 0.032);
-  ctx.save();
-  ctx.strokeStyle = accent;
-  ctx.globalAlpha = 0.34;
-  ctx.lineWidth = 2;
-  roundRectPath(ctx, inset, inset, w - inset * 2, h - inset * 2, 26);
-  ctx.stroke();
-
-  // Subtle corner L-accents
-  ctx.globalAlpha = 0.65;
-  ctx.lineWidth = 3;
-  const cLen = 36;
-  const pad = inset + 12;
-
-  const corners: [number, number, number, number][] = [
-    [pad, pad, 1, 1],
-    [w - pad, pad, -1, 1],
-    [pad, h - pad, 1, -1],
-    [w - pad, h - pad, -1, -1],
-  ];
-
-  for (const [cx, cy, sx, sy] of corners) {
-    ctx.beginPath();
-    ctx.moveTo(cx + sx * cLen, cy);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx, cy + sy * cLen);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawOrnamentalDivider(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  y: number,
-  halfWidth: number,
-  accent: string
-) {
-  ctx.save();
-  const grad = ctx.createLinearGradient(
-    centerX - halfWidth,
-    y,
-    centerX + halfWidth,
-    y
-  );
-  grad.addColorStop(0, "rgba(255,255,255,0)");
-  grad.addColorStop(0.5, accent);
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(centerX - halfWidth, y);
-  ctx.lineTo(centerX + halfWidth, y);
-  ctx.stroke();
-
-  // Center diamond
-  ctx.fillStyle = accent;
-  ctx.translate(centerX, y);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillRect(-5.5, -5.5, 11, 11);
-  ctx.restore();
-}
-
 function drawUserPortrait(
   ctx: CanvasRenderingContext2D,
   photo: HTMLImageElement,
@@ -281,13 +128,11 @@ function drawUserPortrait(
   template: PosterTemplate,
   zoom = 1.05,
   offsetY = 0
-) {
+): void {
   const x = cx - size / 2;
   const y = cy - size / 2;
 
   ctx.save();
-
-  // Soft outer golden halo
   ctx.shadowColor = template.glow;
   ctx.shadowBlur = 32;
   ctx.fillStyle = template.plateBg;
@@ -305,7 +150,6 @@ function drawUserPortrait(
   }
   ctx.restore();
 
-  // Clip & draw photo with cover + zoom + vertical face positioning
   const drawHBox = frame === "royal-arch" ? size * 1.12 : size;
   const boxTop = cy - drawHBox / 2;
 
@@ -330,7 +174,6 @@ function drawUserPortrait(
   const imgH = photo.naturalHeight * finalScale;
 
   const imgX = cx - imgW / 2;
-  // Bias slightly toward top (faces are usually in upper half) + user offset
   const imgY = boxTop + (drawHBox - imgH) * 0.25 + offsetY * size * 0.45;
 
   ctx.imageSmoothingEnabled = true;
@@ -338,7 +181,6 @@ function drawUserPortrait(
   ctx.drawImage(photo, imgX, imgY, imgW, imgH);
   ctx.restore();
 
-  // Crisp metallic ring/border on top
   ctx.save();
   const ringGrad = createMetallicGradient(
     ctx,
@@ -376,14 +218,14 @@ function drawTopPill(
   cx: number,
   y: number,
   template: PosterTemplate,
-  align: "center" | "left" = "center"
-) {
+  align: "center" | "left" = "center",
+  maxPillWidth = 780
+): void {
   ctx.save();
-  const font = `700 22px "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif`;
-  ctx.font = font;
-  const textW = ctx.measureText(text).width;
   const padX = 28;
-  const pillW = textW + padX * 2;
+  fitSingleLineFont(ctx, text, 700, 22, 13, maxPillWidth - padX * 2);
+  const textW = ctx.measureText(text).width;
+  const pillW = Math.min(maxPillWidth, textW + padX * 2);
   const pillH = 46;
   const pillX = align === "center" ? cx - pillW / 2 : cx;
   const pillY = y - pillH / 2;
@@ -393,7 +235,7 @@ function drawTopPill(
   ctx.fill();
 
   ctx.strokeStyle = template.accent;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.58;
   ctx.lineWidth = 1.6;
   roundRectPath(ctx, pillX, pillY, pillW, pillH, 999);
   ctx.stroke();
@@ -433,7 +275,6 @@ export async function renderPosterToCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  // Ensure fonts are settled if supported
   if (typeof document !== "undefined" && document.fonts?.ready) {
     try {
       await document.fonts.ready;
@@ -442,7 +283,6 @@ export async function renderPosterToCanvas(
     }
   }
 
-  // Fallback dark fill while/if background loads
   ctx.fillStyle = `rgb(${template.scrimRgb})`;
   ctx.fillRect(0, 0, w, h);
 
@@ -450,7 +290,6 @@ export async function renderPosterToCanvas(
     const bgImg = await loadImage(template.imageSrc);
     drawSmartBackground(ctx, bgImg, w, h, template.focalY);
   } catch {
-    // Fallback luxury radial gradient if image unavailable
     const fallback = ctx.createRadialGradient(
       w / 2,
       h * 0.25,
@@ -469,6 +308,7 @@ export async function renderPosterToCanvas(
   const isStatus = aspect === "status";
 
   drawCinematicScrim(ctx, w, h, template.scrimRgb, isWide);
+  drawSubtleSparkles(ctx, w, h, template.accent, year);
 
   if (showFrameBorder) {
     drawEditorialBorder(ctx, w, h, template.accent);
@@ -509,7 +349,6 @@ export async function renderPosterToCanvas(
   // ════════════════════════════════════════════════════════════════
   if (isWide) {
     if (userPhoto) {
-      // Left column: Portrait + Nameplate
       const leftCenterX = w * 0.255;
       const portraitSize = 360;
       const portraitY = h * 0.43;
@@ -526,47 +365,53 @@ export async function renderPosterToCanvas(
         photoOffsetY
       );
 
-      // Sleek nameplate below portrait
-      const plateW = 470;
-      const plateH = cleanTagline ? 132 : 104;
+      const plateW = 520;
+      const plateH = cleanTagline ? 138 : 106;
       const plateX = leftCenterX - plateW / 2;
-      const plateY = portraitY + portraitSize * 0.58 + 26;
+      const plateY = portraitY + portraitSize * 0.58 + 24;
+
+      drawGlassCard(
+        ctx,
+        plateX,
+        plateY,
+        plateW,
+        plateH,
+        24,
+        template.plateBg,
+        template.accent
+      );
 
       ctx.save();
-      ctx.fillStyle = template.plateBg;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 24);
-      ctx.fill();
-      ctx.strokeStyle = template.accent;
-      ctx.globalAlpha = 0.5;
-      ctx.lineWidth = 2;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 24);
-      ctx.stroke();
-
-      ctx.globalAlpha = 1;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = template.accent;
       ctx.font = `600 18px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(wishesLabel, leftCenterX, plateY + 28);
 
+      fitSingleLineFont(ctx, cleanSender, 800, 34, 20, plateW - 44);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `800 34px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(cleanSender, leftCenterX, plateY + (cleanTagline ? 68 : 66));
 
       if (cleanTagline) {
+        fitSingleLineFont(ctx, cleanTagline, 500, 21, 13, plateW - 40);
         ctx.fillStyle = template.mutedColor;
-        ctx.font = `500 21px "Noto Sans Devanagari", system-ui, sans-serif`;
-        ctx.fillText(cleanTagline, leftCenterX, plateY + 104);
+        ctx.fillText(cleanTagline, leftCenterX, plateY + 106);
       }
       ctx.restore();
 
-      // Right column: Editorial Typography
       const rightX = w * 0.455;
-      const maxTextW = w * 0.47;
+      const maxTextW = w * 0.475;
 
-      drawTopPill(ctx, topPillText, rightX, h * 0.19, template, "left");
+      drawTopPill(
+        ctx,
+        topPillText,
+        rightX,
+        h * 0.19,
+        template,
+        "left",
+        maxTextW
+      );
 
-      // Giant Metallic Year
       ctx.save();
       const yearY = h * 0.34;
       ctx.font = `900 154px Georgia, "Times New Roman", serif`;
@@ -584,14 +429,12 @@ export async function renderPosterToCanvas(
       ctx.fillText(String(year), rightX, yearY);
       ctx.restore();
 
-      // Accent bar
       ctx.save();
       ctx.fillStyle = template.accent;
       roundRectPath(ctx, rightX, h * 0.44, 140, 4, 4);
       ctx.fill();
       ctx.restore();
 
-      // Headline
       ctx.save();
       const headSize = cleanHeadline.length > 26 ? 46 : 54;
       ctx.font = `800 ${headSize}px "Noto Sans Devanagari", Georgia, serif`;
@@ -614,7 +457,6 @@ export async function renderPosterToCanvas(
       });
       ctx.restore();
 
-      // Body quote
       ctx.save();
       const bodyStartY = headStartY + headLines.length * headLineH + 26;
       const bodySize = 33;
@@ -630,13 +472,19 @@ export async function renderPosterToCanvas(
       });
       ctx.restore();
     } else {
-      // Centered Widescreen Cinema Layout (No User Photo)
       const cx = w / 2;
       const maxTextW = w * 0.68;
 
-      drawTopPill(ctx, topPillText, cx, h * 0.16, template, "center");
+      drawTopPill(
+        ctx,
+        topPillText,
+        cx,
+        h * 0.16,
+        template,
+        "center",
+        w * 0.74
+      );
 
-      // Giant Year
       ctx.save();
       const yearY = h * 0.32;
       ctx.font = `900 176px Georgia, "Times New Roman", serif`;
@@ -656,7 +504,6 @@ export async function renderPosterToCanvas(
 
       drawOrnamentalDivider(ctx, cx, h * 0.435, 190, template.accent);
 
-      // Headline
       ctx.save();
       const headSize = cleanHeadline.length > 30 ? 52 : 60;
       ctx.font = `800 ${headSize}px "Noto Sans Devanagari", Georgia, serif`;
@@ -679,7 +526,6 @@ export async function renderPosterToCanvas(
       });
       ctx.restore();
 
-      // Body quote
       ctx.save();
       const bodyStartY = headStartY + headLines.length * headLineH + 24;
       const bodySize = 35;
@@ -695,45 +541,37 @@ export async function renderPosterToCanvas(
       });
       ctx.restore();
 
-      // Bottom centered signature pill
-      const plateW = 540;
-      const plateH = cleanTagline ? 104 : 82;
+      const plateW = 640;
+      const plateH = cleanTagline ? 112 : 86;
       const plateX = cx - plateW / 2;
-      const plateY = h - plateH - 68;
+      const plateY = h - plateH - 66;
+
+      drawGlassCard(
+        ctx,
+        plateX,
+        plateY,
+        plateW,
+        plateH,
+        999,
+        template.plateBg,
+        template.accent
+      );
 
       ctx.save();
-      ctx.fillStyle = template.plateBg;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 999);
-      ctx.fill();
-      ctx.strokeStyle = template.accent;
-      ctx.globalAlpha = 0.52;
-      ctx.lineWidth = 2;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 999);
-      ctx.stroke();
-
-      ctx.globalAlpha = 1;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = template.accent;
       ctx.font = `600 17px "Noto Sans Devanagari", system-ui, sans-serif`;
-      ctx.fillText(
-        wishesLabel,
-        cx,
-        plateY + (cleanTagline ? 24 : 26)
-      );
+      ctx.fillText(wishesLabel, cx, plateY + 24);
 
+      fitSingleLineFont(ctx, cleanSender, 800, 32, 20, plateW - 84);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `800 32px "Noto Sans Devanagari", system-ui, sans-serif`;
-      ctx.fillText(
-        cleanSender,
-        cx,
-        plateY + (cleanTagline ? 56 : 56)
-      );
+      ctx.fillText(cleanSender, cx, plateY + 56);
 
       if (cleanTagline) {
+        fitSingleLineFont(ctx, cleanTagline, 500, 19, 13, plateW - 84);
         ctx.fillStyle = template.mutedColor;
-        ctx.font = `500 19px "Noto Sans Devanagari", system-ui, sans-serif`;
-        ctx.fillText(cleanTagline, cx, plateY + 84);
+        ctx.fillText(cleanTagline, cx, plateY + 88);
       }
       ctx.restore();
     }
@@ -746,12 +584,10 @@ export async function renderPosterToCanvas(
   const cx = w / 2;
   const maxTextW = w * 0.8;
 
-  // Top Pill
   const topPillY = isStatus ? h * 0.145 : h * 0.135;
-  drawTopPill(ctx, topPillText, cx, topPillY, template, "center");
+  drawTopPill(ctx, topPillText, cx, topPillY, template, "center", w * 0.84);
 
-  // Giant Metallic Year
-  const yearY = isStatus ? h * 0.245 : h * 0.245;
+  const yearY = h * 0.245;
   const yearFontSize = isStatus ? 184 : 158;
   ctx.save();
   ctx.font = `900 ${yearFontSize}px Georgia, "Times New Roman", serif`;
@@ -769,11 +605,9 @@ export async function renderPosterToCanvas(
   ctx.fillText(String(year), cx, yearY);
   ctx.restore();
 
-  // Divider
   const dividerY = isStatus ? h * 0.315 : h * 0.335;
   drawOrnamentalDivider(ctx, cx, dividerY, 175, template.accent);
 
-  // Headline
   const headStartY = isStatus ? h * 0.345 : h * 0.372;
   const headSize =
     cleanHeadline.length > 28
@@ -803,8 +637,8 @@ export async function renderPosterToCanvas(
   });
   ctx.restore();
 
-  // Body Shayari / Wish
-  const bodyStartY = headStartY + headLines.length * headLineH + (isStatus ? 36 : 26);
+  const bodyStartY =
+    headStartY + headLines.length * headLineH + (isStatus ? 36 : 26);
   const bodySize = isStatus ? 38 : 34;
   ctx.save();
   ctx.font = `500 ${bodySize}px "Noto Sans Devanagari", system-ui, sans-serif`;
@@ -819,10 +653,8 @@ export async function renderPosterToCanvas(
   });
   ctx.restore();
 
-  // Bottom Crafto-Style Signature Plate
   if (userPhoto) {
     if (isStatus) {
-      // Status 9:16: Generous centered portrait medallion + glass nameplate below
       const portraitSize = 290;
       const portraitY = h * 0.72;
       drawUserPortrait(
@@ -837,59 +669,55 @@ export async function renderPosterToCanvas(
         photoOffsetY
       );
 
-      const plateW = w * 0.78;
-      const plateH = cleanTagline ? 148 : 116;
+      const plateW = w * 0.84;
+      const plateH = cleanTagline ? 150 : 118;
       const plateX = cx - plateW / 2;
       const plateY = h - plateH - 96;
 
-      ctx.save();
-      ctx.fillStyle = template.plateBg;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 28);
-      ctx.fill();
-      ctx.strokeStyle = template.accent;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = 2;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 28);
-      ctx.stroke();
+      drawGlassCard(
+        ctx,
+        plateX,
+        plateY,
+        plateW,
+        plateH,
+        28,
+        template.plateBg,
+        template.accent
+      );
 
-      ctx.globalAlpha = 1;
+      ctx.save();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = template.accent;
       ctx.font = `600 20px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(wishesLabel, cx, plateY + 32);
 
+      fitSingleLineFont(ctx, cleanSender, 800, 40, 22, plateW - 56);
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = `800 40px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(cleanSender, cx, plateY + (cleanTagline ? 78 : 76));
 
       if (cleanTagline) {
+        fitSingleLineFont(ctx, cleanTagline, 500, 24, 14, plateW - 56);
         ctx.fillStyle = template.mutedColor;
-        ctx.font = `500 24px "Noto Sans Devanagari", system-ui, sans-serif`;
         ctx.fillText(cleanTagline, cx, plateY + 118);
       }
       ctx.restore();
     } else {
-      // Portrait 4:5: Crafto-style horizontal bottom luxury card (Photo left + Name right)
-      const plateW = w * 0.84;
+      const plateW = w * 0.86;
       const plateH = 216;
       const plateX = cx - plateW / 2;
       const plateY = h - plateH - 72;
 
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.65)";
-      ctx.shadowBlur = 30;
-      ctx.fillStyle = template.plateBg;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 32);
-      ctx.fill();
-
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = template.accent;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = 2.2;
-      roundRectPath(ctx, plateX, plateY, plateW, plateH, 32);
-      ctx.stroke();
-      ctx.restore();
+      drawGlassCard(
+        ctx,
+        plateX,
+        plateY,
+        plateW,
+        plateH,
+        32,
+        template.plateBg,
+        template.accent
+      );
 
       const photoSize = 166;
       const photoCx = plateX + 114;
@@ -906,9 +734,8 @@ export async function renderPosterToCanvas(
         photoOffsetY
       );
 
-      // Sender details on right side of nameplate
-      const textX = plateX + 232;
-      const maxNameW = plateW - 262;
+      const textX = plateX + 230;
+      const maxNameW = plateW - 258;
       ctx.save();
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
@@ -917,58 +744,48 @@ export async function renderPosterToCanvas(
       ctx.font = `700 20px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(wishesLabel, textX, plateY + (cleanTagline ? 56 : 74));
 
-      // Auto-fit sender name
-      let nameFontSize = 42;
-      ctx.font = `800 ${nameFontSize}px "Noto Sans Devanagari", system-ui, sans-serif`;
-      while (
-        ctx.measureText(cleanSender).width > maxNameW &&
-        nameFontSize > 26
-      ) {
-        nameFontSize -= 2;
-        ctx.font = `800 ${nameFontSize}px "Noto Sans Devanagari", system-ui, sans-serif`;
-      }
+      fitSingleLineFont(ctx, cleanSender, 800, 42, 22, maxNameW);
       ctx.fillStyle = "#FFFFFF";
       ctx.fillText(cleanSender, textX, plateY + (cleanTagline ? 110 : 126));
 
       if (cleanTagline) {
+        fitSingleLineFont(ctx, cleanTagline, 500, 23, 14, maxNameW);
         ctx.fillStyle = template.mutedColor;
-        ctx.font = `500 23px "Noto Sans Devanagari", system-ui, sans-serif`;
-        const tagLines = wrapLines(ctx, cleanTagline, maxNameW, 1);
-        ctx.fillText(tagLines[0] ?? cleanTagline, textX, plateY + 160);
+        ctx.fillText(cleanTagline, textX, plateY + 160);
       }
       ctx.restore();
     }
   } else {
-    // Clean Centered Signature Plate (No User Photo)
-    const plateW = w * 0.72;
-    const plateH = cleanTagline ? 142 : 112;
+    const plateW = w * 0.8;
+    const plateH = cleanTagline ? 146 : 114;
     const plateX = cx - plateW / 2;
     const plateY = h - plateH - (isStatus ? 120 : 82);
 
-    ctx.save();
-    ctx.fillStyle = template.plateBg;
-    roundRectPath(ctx, plateX, plateY, plateW, plateH, 28);
-    ctx.fill();
-    ctx.strokeStyle = template.accent;
-    ctx.globalAlpha = 0.52;
-    ctx.lineWidth = 2;
-    roundRectPath(ctx, plateX, plateY, plateW, plateH, 28);
-    ctx.stroke();
+    drawGlassCard(
+      ctx,
+      plateX,
+      plateY,
+      plateW,
+      plateH,
+      28,
+      template.plateBg,
+      template.accent
+    );
 
-    ctx.globalAlpha = 1;
+    ctx.save();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = template.accent;
     ctx.font = `700 20px "Noto Sans Devanagari", system-ui, sans-serif`;
     ctx.fillText(wishesLabel, cx, plateY + 32);
 
+    fitSingleLineFont(ctx, cleanSender, 800, 38, 22, plateW - 56);
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `800 38px "Noto Sans Devanagari", system-ui, sans-serif`;
     ctx.fillText(cleanSender, cx, plateY + (cleanTagline ? 76 : 74));
 
     if (cleanTagline) {
+      fitSingleLineFont(ctx, cleanTagline, 500, 22, 14, plateW - 56);
       ctx.fillStyle = template.mutedColor;
-      ctx.font = `500 22px "Noto Sans Devanagari", system-ui, sans-serif`;
       ctx.fillText(cleanTagline, cx, plateY + 114);
     }
     ctx.restore();
