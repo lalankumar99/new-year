@@ -8,12 +8,13 @@ import { YEARLY_THEMES, getYearState } from "@/lib/yearEngine";
 import FireworksCanvas from "@/components/FireworksCanvas";
 import GroupSurpriseReveal from "@/components/GroupSurpriseReveal";
 import FirstWisherBoard from "@/components/FirstWisherBoard";
+import { LateOpenTeaser } from "@/components/LateOpenTeaser";
 
 export const dynamic = "force-dynamic";
 
 interface WishPageProps {
   params: { code: string };
-  searchParams?: { chain?: string };
+  searchParams?: { chain?: string; ts?: string };
 }
 
 export async function generateMetadata({ params }: WishPageProps): Promise<Metadata> {
@@ -142,6 +143,9 @@ export default function WishPage({ params, searchParams }: WishPageProps) {
 
       {/* Personalized Card */}
       <main className="relative z-10 w-full max-w-xl animate-fade-up">
+        {/* 10+ Minute Late Open Teaser Banner */}
+        <LateOpenTeaser senderName={payload.from} year={payload.year} />
+
         <div className="glass-card rounded-[2rem] border-white/20 p-7 sm:p-10 text-center shadow-2xl">
           <div
             className="mx-auto mb-5 inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em]"
