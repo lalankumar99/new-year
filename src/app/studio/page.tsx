@@ -8,9 +8,37 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const state = getYearState();
+  const title = `HD Poster & Status Studio ${state.displayYear}`;
+  const description = `Create custom Happy New Year ${state.displayYear} HD posters, 4:5 portraits, 9:16 WhatsApp status, and 16:9 banners with your name and photo.`;
+  const ogImage = "/api/og?mode=studio";
+
   return {
-    title: `HD Greeting Card & Status Studio ${state.displayYear}`,
-    description: `Create custom Happy New Year ${state.displayYear} HD greeting cards and 9:16 WhatsApp status images with your name and photo.`,
+    title,
+    description,
+    alternates: {
+      canonical: "/studio",
+    },
+    openGraph: {
+      title: `${title} | Happy New Year ${state.displayYear}`,
+      description,
+      url: "/studio",
+      type: "website",
+      locale: "en_IN",
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | Happy New Year ${state.displayYear}`,
+      description,
+      images: [ogImage],
+    },
   };
 }
 
@@ -32,7 +60,7 @@ export default function StudioPage() {
           <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
             <Palette className="h-4 w-4 text-brand-primary" />
             <span>
-              Card Studio{" "}
+              Poster Studio{" "}
               <span className="text-brand-primary">{state.displayYear}</span>
             </span>
           </div>
@@ -42,12 +70,14 @@ export default function StudioPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 pt-8 pb-20">
         <div className="mb-8 text-center">
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-shimmer">
-            HD Card &amp; Status Studio
+            HD Poster &amp; Status Studio
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300">
-            Apna naam, photo aur pasandida theme lagakar seedha{" "}
+            Apna naam, photo aur 10 DSLR scenes lagakar seedha{" "}
+            <strong className="text-white">4:5 Portrait</strong>,{" "}
             <strong className="text-white">9:16 WhatsApp Status</strong> ya{" "}
-            <strong className="text-white">1:1 Post</strong> HD PNG mein download karein.
+            <strong className="text-white">16:9 HD Banner</strong> download
+            karein.
           </p>
         </div>
 
