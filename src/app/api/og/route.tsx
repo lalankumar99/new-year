@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { decodeWishPayload } from "@/lib/linkCodec";
@@ -81,12 +82,19 @@ function pickSceneIndex(seed: string): number {
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunkSize = 0x8000;
+  const chunks: string[] = [];
+  const chunkSize = 8192;
+
   for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    const end = Math.min(i + chunkSize, bytes.length);
+    let chunk = "";
+    for (let j = i; j < end; j++) {
+      chunk += String.fromCharCode(bytes[j]);
+    }
+    chunks.push(chunk);
   }
-  return btoa(binary);
+
+  return btoa(chunks.join(""));
 }
 
 async function loadBgDataUri(
@@ -215,7 +223,10 @@ export async function GET(request: NextRequest) {
           <div
             style={{
               position: "absolute",
-              inset: 0,
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
               display: "flex",
               background: scene.overlayGradient,
             }}
