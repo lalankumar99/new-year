@@ -5,16 +5,116 @@ import { YEARLY_THEMES, getYearState } from "@/lib/yearEngine";
 
 export const runtime = "edge";
 
+interface OgScene {
+  path: string;
+  borderColor: string;
+  pillBorder: string;
+  pillBg: string;
+  accentColor: string;
+  ctaGradient: string;
+  overlayGradient: string;
+}
+
+const WIDE_SCENES: OgScene[] = [
+  {
+    // 1. Grand Midnight Fireworks
+    path: "/posters/wide-1.png",
+    borderColor: "rgba(251, 191, 36, 0.62)",
+    pillBorder: "rgba(251, 191, 36, 0.78)",
+    pillBg: "rgba(10, 14, 28, 0.74)",
+    accentColor: "#fde68a",
+    ctaGradient: "linear-gradient(90deg, #f59e0b 0%, #fde68a 100%)",
+    overlayGradient:
+      "linear-gradient(180deg, rgba(5,8,20,0.36) 0%, rgba(5,8,20,0.66) 52%, rgba(5,8,20,0.88) 100%)",
+  },
+  {
+    // 2. Indian Royal Brass Diyas & Marigold Bokeh
+    path: "/posters/wide-2.png",
+    borderColor: "rgba(251, 146, 60, 0.68)",
+    pillBorder: "rgba(253, 186, 116, 0.8)",
+    pillBg: "rgba(28, 12, 8, 0.76)",
+    accentColor: "#fed7aa",
+    ctaGradient: "linear-gradient(90deg, #ea580c 0%, #fbbf24 100%)",
+    overlayGradient:
+      "linear-gradient(180deg, rgba(22,8,6,0.34) 0%, rgba(22,8,6,0.64) 52%, rgba(18,7,5,0.88) 100%)",
+  },
+  {
+    // 3. Himalayan Golden Sunrise Dawn
+    path: "/posters/wide-3.png",
+    borderColor: "rgba(252, 211, 77, 0.62)",
+    pillBorder: "rgba(254, 240, 138, 0.78)",
+    pillBg: "rgba(12, 18, 36, 0.72)",
+    accentColor: "#fef08a",
+    ctaGradient: "linear-gradient(90deg, #f59e0b 0%, #fef08a 100%)",
+    overlayGradient:
+      "linear-gradient(180deg, rgba(10,16,34,0.42) 0%, rgba(10,16,34,0.62) 52%, rgba(8,12,26,0.86) 100%)",
+  },
+  {
+    // 4. Floating Golden Sky Lanterns Night
+    path: "/posters/wide-4.png",
+    borderColor: "rgba(245, 158, 11, 0.62)",
+    pillBorder: "rgba(251, 191, 36, 0.78)",
+    pillBg: "rgba(8, 14, 30, 0.76)",
+    accentColor: "#fde68a",
+    ctaGradient: "linear-gradient(90deg, #d97706 0%, #fde68a 100%)",
+    overlayGradient:
+      "linear-gradient(180deg, rgba(6,10,24,0.34) 0%, rgba(6,10,24,0.64) 52%, rgba(6,10,24,0.88) 100%)",
+  },
+];
+
 function truncateText(text: string, maxLen: number): string {
   const clean = (text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, maxLen - 1).trim()}…`;
 }
 
+function pickSceneIndex(seed: string): number {
+  if (!seed) {
+    return Math.floor(Math.random() * WIDE_SCENES.length);
+  }
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return hash % WIDE_SCENES.length;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function loadBgDataUri(
+  requestUrl: string,
+  posterPath: string
+): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const imgUrl = new URL(posterPath, requestUrl);
+    const res = await fetch(imgUrl.toString(), { signal: controller.signal });
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    const contentType = res.headers.get("content-type") || "image/png";
+    return `data:${contentType};base64,${arrayBufferToBase64(buf)}`;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const code = searchParams.get("code") ?? "";
+    const mode = searchParams.get("mode") ?? "";
+    const ts = searchParams.get("ts") ?? "";
 
     const payload = code ? decodeWishPayload(code) : null;
     const state = getYearState();
@@ -23,6 +123,7 @@ export async function GET(request: NextRequest) {
     const theme =
       YEARLY_THEMES.find((t) => t.id === payload?.themeId) ?? state.theme;
 
+    const isStudio = !payload && mode === "studio";
     const isGroup = Boolean(payload?.isGroup);
     const from = truncateText(payload?.from || "Lalan Kumar", 28);
     const to = truncateText(
@@ -32,23 +133,44 @@ export async function GET(request: NextRequest) {
     const members = payload?.members ?? [];
     const memberCount = members.length;
 
-    const badgeLabel = payload
-      ? isGroup
-        ? memberCount > 0
-          ? `VIP GROUP SURPRISE • ${memberCount} MEMBERS`
-          : `GROUP ${year} SURPRISE GIFT`
-        : `SPECIAL ${year} PERSONAL WISH`
-      : `HAPPY NEW YEAR ${year} • LIVE`;
+    // Auto-rotate across all 4 DSLR widescreen scenes (wide-1 .. wide-4)
+    const sceneSeed = code ? `${code}:${ts}` : "";
+    const scene = WIDE_SCENES[pickSceneIndex(sceneSeed)];
+    const bgDataUri = await loadBgDataUri(request.url, scene.path);
 
-    const msg = payload
-      ? isGroup
-        ? `Click to open our ${year} surprise! Apna naam tap karein aur Golden Scratch Gift kholein.`
-        : truncateText(
-            payload.msg ||
-              `Wishing you joy, success, and unforgettable memories in ${year}!`,
-            110
-          )
-      : `Create Free Personalized ${year} Wishes, VIP Group Scratch Gifts & HD Status Cards!`;
+    const badgeLabel = isStudio
+      ? `FREE HD POSTER STUDIO • ${year}`
+      : payload
+        ? isGroup
+          ? memberCount > 0
+            ? `VIP GROUP SURPRISE • ${memberCount} MEMBERS`
+            : `VIP GROUP ${year} SURPRISE GIFT`
+          : `SPECIAL ${year} PERSONAL WISH`
+        : `HAPPY NEW YEAR ${year} • LIVE IST`;
+
+    const mainHeadline = isStudio
+      ? `MAKE YOUR ${year} POSTER`
+      : `HAPPY NEW YEAR ${year}`;
+
+    const msg = isStudio
+      ? `Add your photo, name & Hindi/English shayari in 10 seconds — 10 HD DSLR templates, 100% Free.`
+      : payload
+        ? isGroup
+          ? `Tap to open our ${year} group surprise! Apna naam select karein aur Golden Gift Card kholein.`
+          : truncateText(
+              payload.msg ||
+                `Wishing you joy, good health, and unforgettable memories in ${year}!`,
+              112
+            )
+        : `Create Free Personalized ${year} Wishes, VIP Group Surprises & HD Photo Posters!`;
+
+    const ctaText = isStudio
+      ? "CREATE FREE POSTER →"
+      : isGroup
+        ? "OPEN GROUP GIFT →"
+        : payload
+          ? "OPEN SURPRISE →"
+          : "CREATE FREE WISH →";
 
     const previewMembers = members.slice(0, 4);
     const extraCount = Math.max(0, memberCount - previewMembers.length);
@@ -63,112 +185,56 @@ export async function GET(request: NextRequest) {
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            padding: "34px",
-            background: `linear-gradient(135deg, #050816 0%, ${theme.bg} 48%, #1a0d33 100%)`,
-            backgroundColor: theme.bg,
+            padding: "28px",
+            background: `linear-gradient(135deg, #050816 0%, ${theme.bg} 50%, #140b24 100%)`,
             color: "#f8fafc",
             position: "relative",
             fontFamily: "sans-serif",
             overflow: "hidden",
           }}
         >
-          {/* Ambient Luxury Glows */}
+          {/* Auto-Rotating DSLR 16:9 Background (smart crop removes corner mark) */}
+          {bgDataUri ? (
+            <img
+              src={bgDataUri}
+              alt=""
+              width={1320}
+              height={742}
+              style={{
+                position: "absolute",
+                top: "-30px",
+                left: "-24px",
+                width: "1320px",
+                height: "742px",
+                objectFit: "cover",
+              }}
+            />
+          ) : null}
+
+          {/* Scene-Matched Cinematic Dark Overlay */}
           <div
             style={{
               position: "absolute",
-              top: "-120px",
-              left: "-100px",
-              width: "440px",
-              height: "440px",
-              borderRadius: "9999px",
-              background: `radial-gradient(circle, ${theme.primary}55 0%, rgba(0,0,0,0) 70%)`,
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              top: "-100px",
-              right: "-100px",
-              width: "440px",
-              height: "440px",
-              borderRadius: "9999px",
-              background: `radial-gradient(circle, ${theme.secondary}55 0%, rgba(0,0,0,0) 70%)`,
+              inset: 0,
+              display: "flex",
+              background: scene.overlayGradient,
             }}
           />
 
-          {/* Top-Left SVG Golden Firework Burst */}
-          <svg
-            width="180"
-            height="180"
-            viewBox="0 0 180 180"
-            style={{ position: "absolute", top: "18px", left: "22px", opacity: 0.72 }}
-          >
-            <g stroke="#fde047" strokeWidth="3" strokeLinecap="round">
-              <line x1="90" y1="90" x2="90" y2="20" />
-              <line x1="90" y1="90" x2="140" y2="40" />
-              <line x1="90" y1="90" x2="160" y2="90" />
-              <line x1="90" y1="90" x2="140" y2="140" />
-              <line x1="90" y1="90" x2="90" y2="160" />
-              <line x1="90" y1="90" x2="40" y2="140" />
-              <line x1="90" y1="90" x2="20" y2="90" />
-              <line x1="90" y1="90" x2="40" y2="40" />
-            </g>
-            <g stroke="#fb923c" strokeWidth="2" strokeLinecap="round">
-              <line x1="90" y1="90" x2="118" y2="26" />
-              <line x1="90" y1="90" x2="154" y2="62" />
-              <line x1="90" y1="90" x2="154" y2="118" />
-              <line x1="90" y1="90" x2="118" y2="154" />
-              <line x1="90" y1="90" x2="62" y2="154" />
-              <line x1="90" y1="90" x2="26" y2="118" />
-              <line x1="90" y1="90" x2="26" y2="62" />
-              <line x1="90" y1="90" x2="62" y2="26" />
-            </g>
-            <circle cx="90" cy="90" r="9" fill="#ffffff" />
-          </svg>
-
-          {/* Top-Right SVG Emerald/Cyan Firework Burst */}
-          <svg
-            width="180"
-            height="180"
-            viewBox="0 0 180 180"
-            style={{ position: "absolute", top: "18px", right: "22px", opacity: 0.72 }}
-          >
-            <g stroke="#34d399" strokeWidth="3" strokeLinecap="round">
-              <line x1="90" y1="90" x2="90" y2="20" />
-              <line x1="90" y1="90" x2="140" y2="40" />
-              <line x1="90" y1="90" x2="160" y2="90" />
-              <line x1="90" y1="90" x2="140" y2="140" />
-              <line x1="90" y1="90" x2="90" y2="160" />
-              <line x1="90" y1="90" x2="40" y2="140" />
-              <line x1="90" y1="90" x2="20" y2="90" />
-              <line x1="90" y1="90" x2="40" y2="40" />
-            </g>
-            <g stroke="#38bdf8" strokeWidth="2" strokeLinecap="round">
-              <line x1="90" y1="90" x2="118" y2="26" />
-              <line x1="90" y1="90" x2="154" y2="62" />
-              <line x1="90" y1="90" x2="154" y2="118" />
-              <line x1="90" y1="90" x2="118" y2="154" />
-              <line x1="90" y1="90" x2="62" y2="154" />
-              <line x1="90" y1="90" x2="26" y2="118" />
-              <line x1="90" y1="90" x2="26" y2="62" />
-              <line x1="90" y1="90" x2="62" y2="26" />
-            </g>
-            <circle cx="90" cy="90" r="9" fill="#fef08a" />
-          </svg>
-
-          {/* Main Luxury Crest Container */}
+          {/* Main Luxury Glass Frame */}
           <div
             style={{
+              position: "relative",
               width: "100%",
               height: "100%",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "space-between",
-              borderRadius: "34px",
-              border: `3px solid ${theme.primary}`,
-              backgroundColor: "rgba(9, 10, 24, 0.78)",
-              padding: "34px 52px 28px 52px",
+              borderRadius: "30px",
+              border: `2.5px solid ${scene.borderColor}`,
+              backgroundColor: "rgba(6, 9, 20, 0.50)",
+              padding: "30px 48px 26px 48px",
             }}
           >
             {/* Top Pill Badge */}
@@ -177,12 +243,12 @@ export async function GET(request: NextRequest) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "10px 28px",
+                padding: "9px 28px",
                 borderRadius: "999px",
-                border: `2px solid ${theme.primary}`,
-                backgroundColor: "rgba(245, 158, 11, 0.16)",
-                color: "#fef08a",
-                fontSize: "20px",
+                border: `1.8px solid ${scene.pillBorder}`,
+                backgroundColor: scene.pillBg,
+                color: scene.accentColor,
+                fontSize: "19px",
                 fontWeight: 800,
                 letterSpacing: "3px",
               }}
@@ -205,9 +271,9 @@ export async function GET(request: NextRequest) {
                   style={{
                     display: "flex",
                     fontSize: "26px",
-                    fontWeight: 600,
-                    color: "#e2e8f0",
-                    marginBottom: "6px",
+                    fontWeight: 700,
+                    color: scene.accentColor,
+                    marginBottom: "8px",
                   }}
                 >
                   {isGroup ? `For Everyone in ${to}` : `Dear ${to},`}
@@ -217,24 +283,38 @@ export async function GET(request: NextRequest) {
               <div
                 style={{
                   display: "flex",
-                  fontSize: "76px",
+                  fontSize: isStudio ? "70px" : "76px",
                   fontWeight: 900,
-                  color: "#fef08a",
+                  color: "#fff7d6",
                   letterSpacing: "-1.5px",
-                  lineHeight: 1.05,
+                  lineHeight: 1.04,
+                  textShadow: "0 8px 28px rgba(0,0,0,0.85)",
                 }}
               >
-                HAPPY NEW YEAR {year}
+                {mainHeadline}
               </div>
+
+              {/* Subtle Accent Divider */}
+              <div
+                style={{
+                  display: "flex",
+                  width: "220px",
+                  height: "3px",
+                  marginTop: "14px",
+                  marginBottom: "14px",
+                  borderRadius: "999px",
+                  background: `linear-gradient(90deg, rgba(251,191,36,0) 0%, ${scene.accentColor} 50%, rgba(251,191,36,0) 100%)`,
+                }}
+              />
 
               <div
                 style={{
                   display: "flex",
-                  marginTop: "16px",
-                  maxWidth: "900px",
-                  fontSize: "26px",
+                  maxWidth: "920px",
+                  fontSize: "25px",
                   lineHeight: 1.38,
-                  color: "#f1f5f9",
+                  color: "#f8fafc",
+                  textShadow: "0 4px 16px rgba(0,0,0,0.9)",
                 }}
               >
                 {msg}
@@ -258,10 +338,10 @@ export async function GET(request: NextRequest) {
                         marginRight: "10px",
                         padding: "6px 18px",
                         borderRadius: "999px",
-                        border: "1.5px solid rgba(254, 240, 138, 0.48)",
-                        backgroundColor: "rgba(245, 158, 11, 0.18)",
-                        color: "#fef08a",
-                        fontSize: "19px",
+                        border: `1.5px solid ${scene.pillBorder}`,
+                        backgroundColor: scene.pillBg,
+                        color: scene.accentColor,
+                        fontSize: "18px",
                         fontWeight: 700,
                       }}
                     >
@@ -274,10 +354,10 @@ export async function GET(request: NextRequest) {
                         display: "flex",
                         padding: "6px 18px",
                         borderRadius: "999px",
-                        border: "1.5px solid rgba(52, 211, 153, 0.55)",
-                        backgroundColor: "rgba(16, 185, 129, 0.2)",
+                        border: "1.5px solid rgba(52, 211, 153, 0.65)",
+                        backgroundColor: "rgba(6, 42, 32, 0.78)",
                         color: "#a7f3d0",
-                        fontSize: "19px",
+                        fontSize: "18px",
                         fontWeight: 700,
                       }}
                     >
@@ -288,14 +368,14 @@ export async function GET(request: NextRequest) {
               ) : null}
             </div>
 
-            {/* Bottom Strip: Sender + Bold Gold CTA Pill */}
+            {/* Bottom Signature Bar + CTA Button */}
             <div
               style={{
                 width: "100%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                borderTop: "1.5px solid rgba(255, 255, 255, 0.16)",
+                borderTop: "1.5px solid rgba(255, 255, 255, 0.18)",
                 paddingTop: "18px",
               }}
             >
@@ -309,23 +389,23 @@ export async function GET(request: NextRequest) {
                 <div
                   style={{
                     display: "flex",
-                    fontSize: "15px",
+                    fontSize: "14px",
                     fontWeight: 700,
-                    letterSpacing: "2px",
-                    color: "#94a3b8",
+                    letterSpacing: "2.2px",
+                    color: "#cbd5e1",
                   }}
                 >
-                  {payload ? "WARM WISHES FROM" : "CREATED BY"}
+                  {payload ? "WARM WISHES FROM" : "HAPPY NEW YEAR EVERGREEN"}
                 </div>
                 <div
                   style={{
                     display: "flex",
                     fontSize: "30px",
                     fontWeight: 900,
-                    color: theme.secondary,
+                    color: scene.accentColor,
                   }}
                 >
-                  {from}
+                  {payload ? from : `By ${from}`}
                 </div>
               </div>
 
@@ -336,13 +416,14 @@ export async function GET(request: NextRequest) {
                   justifyContent: "center",
                   padding: "14px 34px",
                   borderRadius: "999px",
-                  background: "linear-gradient(90deg, #f59e0b 0%, #fef08a 100%)",
+                  background: scene.ctaGradient,
                   color: "#140b02",
-                  fontSize: "23px",
+                  fontSize: "22px",
                   fontWeight: 900,
+                  boxShadow: "0 10px 28px rgba(245, 158, 11, 0.35)",
                 }}
               >
-                {isGroup ? "OPEN GROUP GIFT >" : "OPEN SURPRISE >"}
+                {ctaText}
               </div>
             </div>
           </div>
@@ -351,6 +432,11 @@ export async function GET(request: NextRequest) {
       {
         width: 1200,
         height: 630,
+        headers: {
+          "Cache-Control": code
+            ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
+            : "public, max-age=30, s-maxage=30",
+        },
       }
     );
   } catch {
