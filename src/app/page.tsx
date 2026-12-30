@@ -15,7 +15,6 @@ import CountdownTimer from "@/components/CountdownTimer";
 import GlobalWave from "@/components/GlobalWave";
 import WishCreator from "@/components/WishCreator";
 import NotificationManager from "@/components/NotificationManager";
-import AboutAuthor from "@/components/AboutAuthor";
 import { NewYearDayBlast } from "@/components/LateOpenTeaser";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +57,8 @@ export default function HomePage() {
               <Sparkles className="h-4 w-4" />
             </span>
             <span className="text-sm sm:text-base text-white">
-              NewYear <span className="text-brand-primary">{state.displayYear}</span>
+              NewYear{" "}
+              <span className="text-brand-primary">{state.displayYear}</span>
             </span>
           </Link>
 
@@ -207,7 +207,10 @@ export default function HomePage() {
                 sub: "Sat & Sun total",
               },
             ].map((stat) => (
-              <div key={stat.label} className="glass-card rounded-2xl p-4 text-center">
+              <div
+                key={stat.label}
+                className="glass-card rounded-2xl p-4 text-center"
+              >
                 <div className="text-[11px] font-medium text-slate-400 mb-1 flex items-center justify-center gap-1">
                   <Calendar className="h-3 w-3 shrink-0 text-brand-primary" />
                   <span className="truncate">{stat.label}</span>
@@ -240,45 +243,60 @@ export default function HomePage() {
         <div id="notifications" className="scroll-mt-24">
           <NotificationManager targetYear={state.targetYear} />
         </div>
-
-        {/* Creator's Hindi New Year Wish & About Author */}
-        <div className="scroll-mt-24">
-          <AboutAuthor year={state.displayYear} />
-        </div>
       </main>
 
       {/* Evergreen Footer */}
-      <footer className="relative z-10 border-t border-white/10 bg-black/35 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-3 px-4 py-6 text-xs text-slate-400 sm:px-6">
-          <p className="text-center sm:text-left">
-            © {state.currentYear} Happy New Year Evergreen • By{" "}
-            <a
-              href="#about-author"
-              className="font-semibold text-amber-200 hover:text-amber-100 transition"
+      <footer className="relative z-10 border-t border-white/10 bg-black/40 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-7 text-xs text-slate-400 sm:px-6">
+          {/* Top Row: Brand & Feature Links */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-center sm:text-left">
+              © {state.currentYear} Happy New Year Evergreen • By{" "}
+              <Link
+                href="/about"
+                className="font-semibold text-amber-200 hover:text-amber-100 transition"
+              >
+                Lalan Kumar
+              </Link>{" "}
+              • Auto-updated for{" "}
+              <span className="font-semibold text-slate-200">
+                {state.displayYear}
+              </span>
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-4 font-medium text-slate-300">
+              <Link href="/wishes" className="hover:text-white transition">
+                Shayari Hub
+              </Link>
+              <Link href="/studio" className="hover:text-white transition">
+                Card Studio
+              </Link>
+              <Link href="/capsule" className="hover:text-white transition">
+                Time Capsule
+              </Link>
+              <a href="#notifications" className="hover:text-white transition">
+                1 Jan Alerts
+              </a>
+            </div>
+          </div>
+
+          {/* Bottom Row: Standard Legal & Info Pages */}
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-[11px] font-medium text-slate-400">
+            <Link href="/about" className="hover:text-amber-200 transition">
+              About Us
+            </Link>
+            <Link href="/privacy" className="hover:text-amber-200 transition">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-amber-200 transition">
+              Terms &amp; Conditions
+            </Link>
+            <Link
+              href="/disclaimer"
+              className="hover:text-amber-200 transition"
             >
-              Lalan Kumar
-            </a>{" "}
-            • Auto-updated for{" "}
-            <span className="font-semibold text-slate-200">
-              {state.displayYear}
-            </span>
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link href="/wishes" className="hover:text-white transition">
-              Shayari Hub
+              Disclaimer
             </Link>
-            <Link href="/studio" className="hover:text-white transition">
-              Card Studio
-            </Link>
-            <Link href="/capsule" className="hover:text-white transition">
-              Time Capsule
-            </Link>
-            <a href="#notifications" className="hover:text-white transition">
-              1 Jan Alerts
-            </a>
-            <a href="#about-author" className="hover:text-white transition">
-              Author
-            </a>
           </div>
         </div>
       </footer>
