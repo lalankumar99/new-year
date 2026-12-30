@@ -7,6 +7,7 @@ import { YEARLY_THEMES, getYearState } from "@/lib/yearEngine";
 export const runtime = "edge";
 
 interface OgScene {
+  id: string;
   path: string;
   borderColor: string;
   pillBorder: string;
@@ -18,7 +19,7 @@ interface OgScene {
 
 const WIDE_SCENES: OgScene[] = [
   {
-    // 1. Grand Midnight Fireworks
+    id: "wide-1",
     path: "/posters/wide-1.png",
     borderColor: "rgba(251, 191, 36, 0.62)",
     pillBorder: "rgba(251, 191, 36, 0.78)",
@@ -29,7 +30,7 @@ const WIDE_SCENES: OgScene[] = [
       "linear-gradient(180deg, rgba(5,8,20,0.36) 0%, rgba(5,8,20,0.66) 52%, rgba(5,8,20,0.88) 100%)",
   },
   {
-    // 2. Indian Royal Brass Diyas & Marigold Bokeh
+    id: "wide-2",
     path: "/posters/wide-2.png",
     borderColor: "rgba(251, 146, 60, 0.68)",
     pillBorder: "rgba(253, 186, 116, 0.8)",
@@ -40,7 +41,7 @@ const WIDE_SCENES: OgScene[] = [
       "linear-gradient(180deg, rgba(22,8,6,0.34) 0%, rgba(22,8,6,0.64) 52%, rgba(18,7,5,0.88) 100%)",
   },
   {
-    // 3. Himalayan Golden Sunrise Dawn
+    id: "wide-3",
     path: "/posters/wide-3.png",
     borderColor: "rgba(252, 211, 77, 0.62)",
     pillBorder: "rgba(254, 240, 138, 0.78)",
@@ -51,7 +52,7 @@ const WIDE_SCENES: OgScene[] = [
       "linear-gradient(180deg, rgba(10,16,34,0.42) 0%, rgba(10,16,34,0.62) 52%, rgba(8,12,26,0.86) 100%)",
   },
   {
-    // 4. Floating Golden Sky Lanterns Night
+    id: "wide-4",
     path: "/posters/wide-4.png",
     borderColor: "rgba(245, 158, 11, 0.62)",
     pillBorder: "rgba(251, 191, 36, 0.78)",
@@ -62,6 +63,9 @@ const WIDE_SCENES: OgScene[] = [
       "linear-gradient(180deg, rgba(6,10,24,0.34) 0%, rgba(6,10,24,0.64) 52%, rgba(6,10,24,0.88) 100%)",
   },
 ];
+
+// Reuse base64-encoded DSLR backgrounds across warm Edge invocations
+const bgCache = new Map<string, string>();
 
 function truncateText(text: string, maxLen: number): string {
   const clean = (text || "").replace(/\s+/g, " ").trim();
@@ -101,6 +105,9 @@ async function loadBgDataUri(
   requestUrl: string,
   posterPath: string
 ): Promise<string | null> {
+  const cached = bgCache.get(posterPath);
+  if (cached) return cached;
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
@@ -109,7 +116,9 @@ async function loadBgDataUri(
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     const contentType = res.headers.get("content-type") || "image/png";
-    return `data:${contentType};base64,${arrayBufferToBase64(buf)}`;
+    const dataUri = `data:${contentType};base64,${arrayBufferToBase64(buf)}`;
+    bgCache.set(posterPath, dataUri);
+    return dataUri;
   } catch {
     return null;
   } finally {
@@ -183,6 +192,10 @@ export async function GET(request: NextRequest) {
     const previewMembers = members.slice(0, 4);
     const extraCount = Math.max(0, memberCount - previewMembers.length);
 
+    const cacheHeader = code
+      ? "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000"
+      : "public, max-age=60, s-maxage=300, stale-while-revalidate=3600";
+
     return new ImageResponse(
       (
         <div
@@ -201,19 +214,19 @@ export async function GET(request: NextRequest) {
             overflow: "hidden",
           }}
         >
-          {/* Auto-Rotating DSLR 16:9 Background (smart crop removes corner mark) */}
+          {/* Auto-Rotating DSLR 16:9 Background (1.16x smart crop removes corner mark) */}
           {bgDataUri ? (
             <img
               src={bgDataUri}
               alt=""
-              width={1320}
-              height={742}
+              width={1392}
+              height={783}
               style={{
                 position: "absolute",
-                top: "-30px",
-                left: "-24px",
-                width: "1320px",
-                height: "742px",
+                top: "-28px",
+                left: "-20px",
+                width: "1392px",
+                height: "783px",
                 objectFit: "cover",
               }}
             />
@@ -444,9 +457,10 @@ export async function GET(request: NextRequest) {
         width: 1200,
         height: 630,
         headers: {
-          "Cache-Control": code
-            ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800"
-            : "public, max-age=30, s-maxage=30",
+          "Cache-Control": cacheHeader,
+          "Vercel-CDN-Cache-Control": cacheHeader,
+          "X-Content-Type-Options": "nosniff",
+          "X-OG-Scene": scene.id,
         },
       }
     );
