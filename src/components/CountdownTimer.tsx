@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
   getCountdownParts,
@@ -38,8 +38,12 @@ export default function CountdownTimer({
     isComplete: false,
   });
 
+  // Offset (serverTimeMs - deviceTimeMs) so wrong phone clocks still stay accurate to IST
+  const serverOffsetMsRef = useRef<number>(0);
+
   useEffect(() => {
     setMounted(true);
+    let cancelled = false;
     let fired = false;
 
     // Always lock target to exact 1 January 12:00:00 AM IST
@@ -49,14 +53,19 @@ export default function CountdownTimer({
     const istEndTs = getIstNewYearTimestamp(activeYear + 1);
 
     const tick = () => {
-      const now = Date.now();
+      const now = Date.now() + serverOffsetMsRef.current;
       const next = getCountdownParts(istTargetTs, now);
       setParts(next);
 
       // Update live IST year progress smoothly
       if (istEndTs > istStartTs) {
-        const elapsed = Math.max(0, Math.min(now - istStartTs, istEndTs - istStartTs));
-        setLivePercent(Number(((elapsed / (istEndTs - istStartTs)) * 100).toFixed(2)));
+        const elapsed = Math.max(
+          0,
+          Math.min(now - istStartTs, istEndTs - istStartTs)
+        );
+        setLivePercent(
+          Number(((elapsed / (istEndTs - istStartTs)) * 100).toFixed(2))
+        );
       }
 
       if (next.isComplete && !fired) {
@@ -65,9 +74,45 @@ export default function CountdownTimer({
       }
     };
 
+    const syncServerClock = async () => {
+      try {
+        const t0 = Date.now();
+        const res = await fetch("/api/time", {
+          method: "GET",
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { serverTimeMs?: number };
+        const t1 = Date.now();
+
+        if (typeof data.serverTimeMs === "number" && !cancelled) {
+          // Compensate for half of network round-trip latency
+          const midpointLocal = t0 + Math.round((t1 - t0) / 2);
+          serverOffsetMsRef.current = data.serverTimeMs - midpointLocal;
+          tick();
+        }
+      } catch {
+        // Offline or network error: gracefully continue with local clock
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncServerClock();
+      }
+    };
+
     tick();
+    void syncServerClock();
+
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [targetYear, targetTimestamp, currentYear, onMidnight]);
 
   const items = [
