@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Music, Sparkles, Volume2, VolumeX } from "lucide-react";
 
 type MusicTrack = "calm" | "party";
 
 const MUTED_KEY = "hny_sound_user_muted";
 const TRACK_KEY = "hny_music_track";
+const SILENT_ROUTES = ["/about", "/privacy", "/terms", "/disclaimer"];
 
 function playOneShot(src: string, volume = 0.45) {
   try {
@@ -19,6 +21,11 @@ function playOneShot(src: string, volume = 0.45) {
 }
 
 export default function SoundToggle() {
+  const pathname = usePathname();
+  const isSilentPage = SILENT_ROUTES.some(
+    (route) => pathname === route || pathname?.startsWith(`${route}/`)
+  );
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const enabledRef = useRef(false);
   const trackRef = useRef<MusicTrack>("calm");
@@ -57,6 +64,17 @@ export default function SoundToggle() {
   useEffect(() => {
     setMounted(true);
 
+    // Completely disable background music, tap fireworks, and SFX on legal/info pages
+    if (isSilentPage) {
+      enabledRef.current = false;
+      setEnabled(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      return;
+    }
+
     const savedTrack = window.localStorage.getItem(TRACK_KEY);
     const initialTrack: MusicTrack =
       savedTrack === "party" || savedTrack === "calm" ? savedTrack : "calm";
@@ -91,9 +109,15 @@ export default function SoundToggle() {
       startTrack(initialTrack).then((started) => {
         // 2) If browser blocked autoplay, auto-start on very first tap anywhere
         if (!started) {
-          window.addEventListener("pointerdown", unlockOnFirstGesture, { passive: true });
-          window.addEventListener("touchstart", unlockOnFirstGesture, { passive: true });
-          window.addEventListener("keydown", unlockOnFirstGesture, { passive: true });
+          window.addEventListener("pointerdown", unlockOnFirstGesture, {
+            passive: true,
+          });
+          window.addEventListener("touchstart", unlockOnFirstGesture, {
+            passive: true,
+          });
+          window.addEventListener("keydown", unlockOnFirstGesture, {
+            passive: true,
+          });
         }
       });
     }
@@ -141,7 +165,7 @@ export default function SoundToggle() {
         audioRef.current = null;
       }
     };
-  }, []);
+  }, [isSilentPage]);
 
   const handleToggleSound = () => {
     if (enabled) {
@@ -173,7 +197,7 @@ export default function SoundToggle() {
     }
   };
 
-  if (!mounted) return null;
+  if (!mounted || isSilentPage) return null;
 
   return (
     <div
@@ -207,7 +231,9 @@ export default function SoundToggle() {
       <button
         type="button"
         onClick={handleToggleSound}
-        aria-label={enabled ? "Mute celebration audio" : "Play celebration audio"}
+        aria-label={
+          enabled ? "Mute celebration audio" : "Play celebration audio"
+        }
         className={`rounded-full p-3 shadow-xl transition inline-flex items-center justify-center ${
           enabled ? "btn-premium" : "btn-glass text-slate-200"
         }`}
