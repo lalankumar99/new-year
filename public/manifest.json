@@ -1,25 +1,32 @@
 {
+  "id": "/",
   "name": "Happy New Year Evergreen",
   "short_name": "New Year",
-  "description": "Auto-updating New Year countdown, personalized short wish links, HD card studio, and 1 January alerts.",
+  "description": "Auto-updating New Year countdown, personalized short wish links, HD poster studio, and 1 January alerts.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#09070d",
-  "theme_color": "#f59e0b",
+  "background_color": "#07080f",
+  "theme_color": "#07080f",
   "categories": ["entertainment", "lifestyle", "social"],
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon.svg",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],
@@ -28,13 +35,25 @@
       "name": "Create Wish Link",
       "short_name": "Wish",
       "url": "/#create-wish",
-      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "HD Card Studio",
+      "name": "HD Poster Studio",
       "short_name": "Studio",
       "url": "/studio",
-      "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
