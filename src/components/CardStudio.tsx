@@ -1,58 +1,142 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Download, Image as ImageIcon, Sparkles, Trash2 } from "lucide-react";
-import manifest from "@/data/assets-manifest.json";
-import { YEARLY_THEMES } from "@/lib/yearEngine";
+import {
+  Check,
+  Download,
+  Frame,
+  Image as ImageIcon,
+  Share2,
+  Sliders,
+  Sparkles,
+  Trash2,
+  Type,
+  User,
+} from "lucide-react";
+import {
+  POSTER_ASPECTS,
+  POSTER_QUOTES,
+  POSTER_TEMPLATES,
+  type PhotoFrameStyle,
+  type PosterAspect,
+} from "@/data/posterThemes";
+import { exportPosterPng, renderPosterToCanvas } from "@/lib/posterEngine";
+import { getSavedUserDisplayName, saveUserDisplayName } from "@/lib/linkCodec";
 
 interface CardStudioProps {
   year: number;
   defaultThemeId: string;
 }
 
-type CardFormat = "square" | "status";
+const FRAME_STYLES: { id: PhotoFrameStyle; label: string }[] = [
+  { id: "gold-ring", label: "Gold Ring" },
+  { id: "royal-arch", label: "Royal Arch" },
+  { id: "soft-card", label: "Soft Card" },
+];
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-
-  for (const word of words) {
-    const testLine = line ? `${line} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = testLine;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, 5);
-}
-
-export default function CardStudio({ year, defaultThemeId }: CardStudioProps) {
+export default function CardStudio({ year }: CardStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [format, setFormat] = useState<CardFormat>("status");
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState(
-    `May ${year} bring happiness, good health, and big wins every single day.`
-  );
-  const [themeId, setThemeId] = useState(defaultThemeId);
-  const [frameColor, setFrameColor] = useState(
-    manifest.frames[0]?.borderColor ?? "#f59e0b"
-  );
-  const [stickerEmoji, setStickerEmoji] = useState(
-    manifest.stickers[0]?.emoji ?? "✨"
-  );
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [templateId, setTemplateId] = useState<string>(POSTER_TEMPLATES[0].id);
+  const [aspect, setAspect] = useState<PosterAspect>("portrait");
 
-  const activeTheme =
-    YEARLY_THEMES.find((t) => t.id === themeId) ?? YEARLY_THEMES[0];
+  const [headline, setHeadline] = useState<string>(POSTER_QUOTES[0].headline);
+  const [body, setBody] = useState<string>(POSTER_QUOTES[0].body);
+  const [senderName, setSenderName] = useState<string>("");
+  const [tagline, setTagline] = useState<string>("");
+  const [recipientName, setRecipientName] = useState<string>("");
+
+  const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
+  const [photoFrame, setPhotoFrame] = useState<PhotoFrameStyle>("gold-ring");
+  const [photoZoom, setPhotoZoom] = useState<number>(1.08);
+  const [photoOffsetY, setPhotoOffsetY] = useState<number>(0);
+  const [showFrameBorder, setShowFrameBorder] = useState<boolean>(true);
+
+  const [isRendering, setIsRendering] = useState<boolean>(false);
+  const [shareFeedback, setShareFeedback] = useState<string>("");
+
+  const activeTemplate =
+    POSTER_TEMPLATES.find((t) => t.id === templateId) ?? POSTER_TEMPLATES[0];
+
+  const verticalTemplates = POSTER_TEMPLATES.filter(
+    (t) => t.orientation === "vertical"
+  );
+  const wideTemplates = POSTER_TEMPLATES.filter(
+    (t) => t.orientation === "wide"
+  );
+
+  // Load saved user display name automatically
+  useEffect(() => {
+    const saved = getSavedUserDisplayName();
+    if (saved) setSenderName(saved);
+  }, []);
+
+  // Re-render HD Canvas whenever any setting changes
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let cancelled = false;
+    setIsRendering(true);
+
+    const timer = window.setTimeout(async () => {
+      if (cancelled) return;
+      try {
+        await renderPosterToCanvas(canvas, {
+          template: activeTemplate,
+          aspect,
+          year,
+          headline,
+          body,
+          senderName: senderName || "Your Name",
+          tagline,
+          recipientName,
+          userPhotoUrl: photoDataUrl,
+          photoFrame,
+          photoZoom,
+          photoOffsetY,
+          showFrameBorder,
+        });
+      } finally {
+        if (!cancelled) setIsRendering(false);
+      }
+    }, 60);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    activeTemplate,
+    aspect,
+    year,
+    headline,
+    body,
+    senderName,
+    tagline,
+    recipientName,
+    photoDataUrl,
+    photoFrame,
+    photoZoom,
+    photoOffsetY,
+    showFrameBorder,
+  ]);
+
+  const handleSelectTemplate = (id: string) => {
+    const found = POSTER_TEMPLATES.find((t) => t.id === id);
+    if (!found) return;
+    setTemplateId(found.id);
+    if (found.orientation === "wide" && aspect !== "wide") {
+      setAspect("wide");
+    } else if (found.orientation === "vertical" && aspect === "wide") {
+      setAspect("portrait");
+    }
+  };
+
+  const handleSenderChange = (val: string) => {
+    setSenderName(val);
+    if (val.trim()) saveUserDisplayName(val.trim());
+  };
 
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -61,339 +145,428 @@ export default function CardStudio({ year, defaultThemeId }: CardStudioProps) {
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setPhotoDataUrl(reader.result);
+        setPhotoZoom(1.08);
+        setPhotoOffsetY(0);
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = "";
   };
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const w = 1080;
-    const h = format === "status" ? 1920 : 1080;
-    canvas.width = w;
-    canvas.height = h;
-
-    const drawCard = (userImg?: HTMLImageElement) => {
-      // Base luxury dark gradient background
-      const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-      bgGrad.addColorStop(0, activeTheme.bg);
-      bgGrad.addColorStop(0.5, activeTheme.surface);
-      bgGrad.addColorStop(1, activeTheme.bg);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Soft ambient spotlight glow
-      const spot = ctx.createRadialGradient(w / 2, h * 0.34, 40, w / 2, h * 0.34, w * 0.72);
-      spot.addColorStop(0, `${activeTheme.primary}55`);
-      spot.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = spot;
-      ctx.fillRect(0, 0, w, h);
-
-      // Decorative subtle gold bokeh particles
-      for (let i = 0; i < 42; i++) {
-        const px = ((i * 197) % (w - 80)) + 40;
-        const py = ((i * 313) % (h - 80)) + 40;
-        const r = (i % 5) * 2.5 + 2;
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fillStyle = i % 2 === 0 ? `${activeTheme.accent}33` : `${activeTheme.primary}28`;
-        ctx.fill();
-      }
-
-      // Outer & inner luxury borders
-      ctx.strokeStyle = frameColor;
-      ctx.lineWidth = 10;
-      ctx.strokeRect(48, 48, w - 96, h - 96);
-
-      ctx.strokeStyle = "rgba(255,255,255,0.22)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(72, 72, w - 144, h - 144);
-
-      const centerY = format === "status" ? h * 0.5 : h * 0.52;
-
-      // Sticker emblem
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = "84px sans-serif";
-      ctx.fillText(stickerEmoji, w / 2, format === "status" ? 270 : 165);
-
-      // Optional User Photo inside circular luxury frame
-      let titleY = format === "status" ? centerY - 220 : centerY - 125;
-      if (userImg) {
-        const radius = format === "status" ? 175 : 130;
-        const imgCy = format === "status" ? 560 : 350;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(w / 2, imgCy, radius, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.clip();
-
-        // Cover fit inside circle
-        const scale = Math.max(
-          (radius * 2) / userImg.width,
-          (radius * 2) / userImg.height
-        );
-        const dw = userImg.width * scale;
-        const dh = userImg.height * scale;
-        ctx.drawImage(userImg, w / 2 - dw / 2, imgCy - dh / 2, dw, dh);
-        ctx.restore();
-
-        // Ring border
-        ctx.beginPath();
-        ctx.arc(w / 2, imgCy, radius + 6, 0, Math.PI * 2);
-        ctx.strokeStyle = frameColor;
-        ctx.lineWidth = 10;
-        ctx.stroke();
-
-        titleY = format === "status" ? 865 : 555;
-      }
-
-      // Main Year Title
-      ctx.fillStyle = activeTheme.accent;
-      ctx.font = `800 ${format === "status" ? 68 : 54}px sans-serif`;
-      ctx.fillText("HAPPY NEW YEAR", w / 2, titleY);
-
-      ctx.fillStyle = activeTheme.primary;
-      ctx.font = `800 ${format === "status" ? 185 : 140}px sans-serif`;
-      ctx.fillText(String(year), w / 2, titleY + (format === "status" ? 160 : 120));
-
-      // Message text wrapped cleanly
-      ctx.fillStyle = "#f1f5f9";
-      ctx.font = `500 ${format === "status" ? 42 : 32}px sans-serif`;
-      const lines = wrapText(ctx, message.trim() || `Happy New Year ${year}!`, w - 220);
-      const lineHeight = format === "status" ? 62 : 46;
-      const msgStartY = titleY + (format === "status" ? 320 : 235);
-
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, w / 2, msgStartY + idx * lineHeight);
-      });
-
-      // Divider line
-      const dividerY = format === "status" ? h - 340 : h - 190;
-      ctx.fillStyle = `${frameColor}aa`;
-      ctx.fillRect(w / 2 - 110, dividerY, 220, 4);
-
-      // Sender name
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = `600 ${format === "status" ? 30 : 24}px sans-serif`;
-      ctx.fillText("WARM WISHES FROM", w / 2, dividerY + 55);
-
-      ctx.fillStyle = activeTheme.accent;
-      ctx.font = `800 ${format === "status" ? 56 : 42}px sans-serif`;
-      ctx.fillText(name.trim() || "Your Name", w / 2, dividerY + 120);
-    };
-
-    if (photoDataUrl) {
-      const img = new window.Image();
-      img.onload = () => drawCard(img);
-      img.src = photoDataUrl;
-    } else {
-      drawCard();
-    }
-  }, [format, name, message, activeTheme, frameColor, stickerEmoji, photoDataUrl, year]);
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const link = document.createElement("a");
-    link.download = `happy-new-year-${year}-${format}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    exportPosterPng(canvas, `happy-new-year-${year}-${aspect}.png`);
   };
+
+  const handleSharePoster = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png", 1.0)
+      );
+      if (!blob) {
+        handleDownload();
+        return;
+      }
+
+      const file = new File([blob], `happy-new-year-${year}-${aspect}.png`, {
+        type: "image/png",
+      });
+
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.share &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          title: `Happy New Year ${year}`,
+          text: `${headline} — ${senderName || "Happy New Year"}`,
+          files: [file],
+        });
+        setShareFeedback("Shared!");
+      } else {
+        handleDownload();
+        setShareFeedback("HD PNG Saved!");
+      }
+    } catch {
+      // User cancelled share sheet
+    } finally {
+      window.setTimeout(() => setShareFeedback(""), 2200);
+    }
+  };
+
+  const aspectInfo = POSTER_ASPECTS[aspect];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Studio Controls */}
-      <div className="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-brand-primary" />
-          <h2 className="text-lg font-bold text-white">Customize Your Card</h2>
-        </div>
+      {/* Live HD Poster Preview (Top on mobile, Sticky Right on desktop) */}
+      <div className="order-1 lg:order-2 lg:col-span-7 lg:sticky lg:top-24 flex flex-col items-center">
+        <div className="glass-card rounded-3xl p-4 sm:p-5 w-full flex flex-col items-center">
+          <div className="w-full flex items-center justify-between mb-3 px-1">
+            <span className="text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+              Live HD Preview
+            </span>
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              {isRendering
+                ? "Rendering..."
+                : `${aspectInfo.width} × ${aspectInfo.height} PNG`}
+            </span>
+          </div>
 
-        {/* Size Format */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-2">
-            Export Size
-          </label>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="w-full flex items-center justify-center rounded-2xl bg-black/40 p-2 sm:p-3 border border-white/10">
+            <canvas
+              ref={canvasRef}
+              className={`w-full h-auto rounded-xl shadow-2xl transition-opacity duration-150 ${
+                isRendering ? "opacity-80" : "opacity-100"
+              } ${
+                aspect === "status"
+                  ? "max-w-[300px] sm:max-w-[330px]"
+                  : aspect === "portrait"
+                    ? "max-w-[380px] sm:max-w-[420px]"
+                    : "max-w-full"
+              }`}
+            />
+          </div>
+
+          {/* Primary Action Buttons right under Preview */}
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
             <button
               type="button"
-              onClick={() => setFormat("status")}
-              className={`rounded-xl py-2.5 text-xs font-bold border transition ${
-                format === "status"
-                  ? "bg-brand-primary text-black border-brand-primary"
-                  : "bg-white/5 text-slate-300 border-white/10"
-              }`}
+              onClick={handleDownload}
+              className="btn-premium w-full rounded-2xl py-3.5 px-4 text-sm font-bold inline-flex items-center justify-center gap-2"
             >
-              9:16 Status (HD)
+              <Download className="h-4 w-4" />
+              Download HD PNG
             </button>
+
             <button
               type="button"
-              onClick={() => setFormat("square")}
-              className={`rounded-xl py-2.5 text-xs font-bold border transition ${
-                format === "square"
-                  ? "bg-brand-primary text-black border-brand-primary"
-                  : "bg-white/5 text-slate-300 border-white/10"
-              }`}
+              onClick={handleSharePoster}
+              className="btn-glass w-full rounded-2xl py-3.5 px-4 text-sm font-semibold text-white inline-flex items-center justify-center gap-2 border border-amber-400/30 hover:border-amber-400/60"
             >
-              1:1 Post (HD)
+              {shareFeedback ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-400" />
+                  <span>{shareFeedback}</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-4 w-4 text-amber-300" />
+                  <span>Share Poster</span>
+                </>
+              )}
             </button>
           </div>
         </div>
 
-        {/* Name */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Aapka Naam
-          </label>
-          <input
-            type="text"
-            maxLength={32}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Apna naam likhein..."
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-          />
-        </div>
+        <p className="mt-3 text-center text-xs text-slate-400">
+          100% Private — आपकी फोटो और टेक्स्ट सिर्फ आपके फोन पर प्रोसेस होते हैं।
+        </p>
+      </div>
 
-        {/* Message */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Greeting Message
-          </label>
-          <textarea
-            rows={3}
-            maxLength={160}
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white focus:border-brand-primary focus:outline-none"
-          />
-        </div>
-
-        {/* Optional Photo Upload */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Add Your Photo (Browser Only - Safe)
-          </label>
+      {/* Studio Controls */}
+      <div className="order-2 lg:order-1 lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 space-y-6">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <label className="btn-glass flex-1 cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-2">
-              <ImageIcon className="h-4 w-4 text-brand-primary" />
-              {photoDataUrl ? "Change Photo" : "Choose Photo"}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoUpload}
-                className="hidden"
-              />
-            </label>
+            <Sparkles className="h-5 w-5 text-brand-primary" />
+            <h2 className="text-lg font-bold text-white">Pro Poster Studio</h2>
+          </div>
+          <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+            10 HD Scenes
+          </span>
+        </div>
+
+        {/* 1. Export Size */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-300 mb-2">
+            1. Poster Size
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(POSTER_ASPECTS) as PosterAspect[]).map((key) => {
+              const cfg = POSTER_ASPECTS[key];
+              const active = aspect === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setAspect(key)}
+                  className={`rounded-xl py-2.5 px-2 text-center border transition ${
+                    active
+                      ? "bg-brand-primary text-black border-brand-primary font-extrabold shadow-lg"
+                      : "bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 font-semibold"
+                  }`}
+                >
+                  <div className="text-xs">{cfg.label}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 2. Background Photo Templates */}
+        <div className="space-y-3">
+          <label className="block text-xs font-semibold text-slate-300">
+            2. Choose DSLR Background
+          </label>
+
+          {/* 6 Vertical */}
+          <div>
+            <p className="text-[11px] text-slate-400 mb-1.5">
+              Vertical Posters (4:5 &amp; 9:16 Status)
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {verticalTemplates.map((tpl) => {
+                const selected = tpl.id === templateId;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tpl.id)}
+                    className={`group relative overflow-hidden rounded-xl border-2 transition text-left ${
+                      selected
+                        ? "border-amber-400 ring-2 ring-amber-400/40 scale-[1.02]"
+                        : "border-white/10 hover:border-white/30"
+                    }`}
+                  >
+                    <img
+                      src={tpl.imageSrc}
+                      alt={tpl.name}
+                      loading="lazy"
+                      className="h-24 w-full object-cover"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-1.5 py-1">
+                      <p className="truncate text-[10px] font-semibold text-white">
+                        {tpl.name}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4 Widescreen */}
+          <div>
+            <p className="text-[11px] text-slate-400 mb-1.5">
+              Widescreen Banners (16:9 HD)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {wideTemplates.map((tpl) => {
+                const selected = tpl.id === templateId;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleSelectTemplate(tpl.id)}
+                    className={`group relative overflow-hidden rounded-xl border-2 transition text-left ${
+                      selected
+                        ? "border-amber-400 ring-2 ring-amber-400/40 scale-[1.02]"
+                        : "border-white/10 hover:border-white/30"
+                    }`}
+                  >
+                    <img
+                      src={tpl.imageSrc}
+                      alt={tpl.name}
+                      loading="lazy"
+                      className="h-16 w-full object-cover"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2 py-1">
+                      <p className="truncate text-[10px] font-semibold text-white">
+                        {tpl.name}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* 3. User Photo (Crafto Style) */}
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-black/25 p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5">
+              <ImageIcon className="h-4 w-4 text-amber-300" />
+              3. Your Photo (Crafto Style)
+            </span>
             {photoDataUrl && (
               <button
                 type="button"
                 onClick={() => setPhotoDataUrl(null)}
-                className="btn-glass rounded-xl p-2.5 text-rose-400"
-                title="Remove photo"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400 hover:text-rose-300"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
               </button>
             )}
           </div>
-        </div>
 
-        {/* Theme Colors */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-2">
-            Theme Palette
+          <label className="btn-glass w-full cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-2 border border-white/15 hover:border-amber-400/40">
+            <ImageIcon className="h-4 w-4 text-brand-primary" />
+            {photoDataUrl ? "Change Portrait Photo" : "Upload Your Photo"}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+            />
           </label>
-          <div className="flex flex-wrap gap-2">
-            {YEARLY_THEMES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                title={t.name}
-                onClick={() => setThemeId(t.id)}
-                className={`h-8 w-8 rounded-full border-2 transition ${
-                  themeId === t.id ? "scale-110 border-white" : "border-white/20"
-                }`}
-                style={{ background: t.primary }}
-              />
-            ))}
-          </div>
+
+          {photoDataUrl && (
+            <div className="space-y-3 pt-1">
+              {/* Frame Shape */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {FRAME_STYLES.map((fs) => (
+                  <button
+                    key={fs.id}
+                    type="button"
+                    onClick={() => setPhotoFrame(fs.id)}
+                    className={`rounded-lg py-1.5 text-[11px] font-semibold border transition ${
+                      photoFrame === fs.id
+                        ? "border-amber-400 bg-amber-400/15 text-amber-200"
+                        : "border-white/10 bg-white/5 text-slate-300"
+                    }`}
+                  >
+                    {fs.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Zoom & Face Y Position */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-slate-300">
+                  <span className="inline-flex items-center gap-1">
+                    <Sliders className="h-3 w-3 text-amber-300" />
+                    Photo Zoom
+                  </span>
+                  <span className="tabular-nums">{photoZoom.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={2}
+                  step={0.05}
+                  value={photoZoom}
+                  onChange={(e) => setPhotoZoom(Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+
+                <div className="flex items-center justify-between text-[11px] text-slate-300">
+                  <span>Face Position (Up / Down)</span>
+                  <span className="tabular-nums">
+                    {Math.round(photoOffsetY * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-0.5}
+                  max={0.5}
+                  step={0.05}
+                  value={photoOffsetY}
+                  onChange={(e) => setPhotoOffsetY(Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Frame Border Color */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-2">
-            Frame Border
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {manifest.frames.map((frame) => (
-              <button
-                key={frame.id}
-                type="button"
-                onClick={() => setFrameColor(frame.borderColor)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition ${
-                  frameColor === frame.borderColor
-                    ? "border-white bg-white/15 text-white"
-                    : "border-white/15 bg-black/20 text-slate-300"
-                }`}
-              >
-                {frame.name.split(" ")[0]}
-              </button>
-            ))}
+        {/* 4. Nameplate Details */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <User className="h-3.5 w-3.5 text-amber-300" />
+            <span>4. Name &amp; Details</span>
           </div>
-        </div>
 
-        {/* Stickers */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-2">
-            Top Emblem Sticker
-          </label>
-          <div className="grid grid-cols-6 gap-2">
-            {manifest.stickers.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStickerEmoji(s.emoji)}
-                className={`rounded-xl py-2 text-xl border transition ${
-                  stickerEmoji === s.emoji
-                    ? "border-brand-primary bg-white/15 scale-105"
-                    : "border-white/10 bg-black/20 hover:bg-white/5"
-                }`}
-              >
-                {s.emoji}
-              </button>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input
+              type="text"
+              maxLength={32}
+              value={senderName}
+              onChange={(e) => handleSenderChange(e.target.value)}
+              placeholder="Aapka Naam (e.g. Lalan Kumar)"
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+            />
+            <input
+              type="text"
+              maxLength={34}
+              value={tagline}
+              onChange={(e) => setTagline(e.target.value)}
+              placeholder="City / Tagline (Optional)"
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+            />
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={handleDownload}
-          className="btn-premium w-full rounded-2xl py-3.5 text-sm inline-flex items-center justify-center gap-2"
-        >
-          <Download className="h-4 w-4" />
-          Download HD PNG ({format === "status" ? "1080×1920" : "1080×1080"})
-        </button>
-      </div>
-
-      {/* Live Canvas Preview */}
-      <div className="lg:col-span-7 flex flex-col items-center">
-        <div className="glass-card rounded-3xl p-4 sm:p-5 w-full flex items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            className={`w-full rounded-2xl shadow-2xl border border-white/10 ${
-              format === "status" ? "max-w-[340px]" : "max-w-[460px]"
-            }`}
+          <input
+            type="text"
+            maxLength={28}
+            value={recipientName}
+            onChange={(e) => setRecipientName(e.target.value)}
+            placeholder="Kiske liye? (Optional — e.g. Dear Friends)"
+            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
           />
         </div>
-        <p className="mt-3 text-xs text-slate-400">
-          100% private — your photo never leaves your device.
-        </p>
+
+        {/* 5. Quick Shayari Presets & Custom Text */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <Type className="h-3.5 w-3.5 text-amber-300" />
+            <span>5. Poster Headline &amp; Shayari</span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {POSTER_QUOTES.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => {
+                  setHeadline(q.headline);
+                  setBody(q.body);
+                }}
+                className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/50 hover:bg-amber-400/10"
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="text"
+            maxLength={46}
+            value={headline}
+            onChange={(e) => setHeadline(e.target.value)}
+            placeholder="Poster Headline..."
+            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+          />
+
+          <textarea
+            rows={3}
+            maxLength={170}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Apni shayari ya greeting message likhein..."
+            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+          />
+
+          {/* Subtle Editorial Border Toggle */}
+          <label className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-3.5 py-2.5 text-xs text-slate-300 cursor-pointer">
+            <span className="inline-flex items-center gap-2">
+              <Frame className="h-3.5 w-3.5 text-amber-300" />
+              Subtle Gold Editorial Border
+            </span>
+            <input
+              type="checkbox"
+              checked={showFrameBorder}
+              onChange={(e) => setShowFrameBorder(e.target.checked)}
+              className="h-4 w-4 accent-amber-400"
+            />
+          </label>
+        </div>
       </div>
     </div>
   );
