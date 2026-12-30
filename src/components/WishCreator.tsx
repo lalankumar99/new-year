@@ -185,7 +185,8 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     saveLocalChain(year, updatedChain);
 
     const encodedChain = encodeWishChain(updatedChain);
-    return `${shortPreviewUrl}?chain=${encodedChain}`;
+    const sentEpochMins = Math.floor(Date.now() / 60_000);
+    return `${shortPreviewUrl}?chain=${encodedChain}&ts=${sentEpochMins}`;
   };
 
   const handleFromNameChange = (val: string) => {
@@ -219,7 +220,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   // Year-Wise Season Lock (Jan 2 - Dec 21): Show LATE / WAIT card instead of Wish Creator
   if (mounted && gate.mode !== "LIVE") {
     return (
-      <section id="create-wish" className="w-full max-w-3xl mx-auto">
+      <section className="w-full max-w-3xl mx-auto">
         <div className="glass-card rounded-[2rem] border border-amber-400/25 bg-black/50 p-7 sm:p-10 text-center shadow-2xl">
           <div className="mx-auto mb-4 inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-amber-200">
             <Lock className="h-3.5 w-3.5" />
@@ -253,7 +254,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   }
 
   return (
-    <section id="create-wish" className="w-full max-w-4xl mx-auto">
+    <section className="w-full max-w-4xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2">
           <Wand2 className="h-5 w-5 text-brand-primary" />
