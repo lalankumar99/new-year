@@ -1,4 +1,5 @@
 import Link from "next/link";
+import dynamicImport from "next/dynamic";
 import {
   Bell,
   BookOpen,
@@ -10,12 +11,18 @@ import {
   Wand2,
 } from "lucide-react";
 import { getYearState } from "@/lib/yearEngine";
-import FireworksCanvas from "@/components/FireworksCanvas";
 import CountdownTimer from "@/components/CountdownTimer";
-import GlobalWave from "@/components/GlobalWave";
-import WishCreator from "@/components/WishCreator";
-import NotificationManager from "@/components/NotificationManager";
 import { NewYearDayBlast } from "@/components/LateOpenTeaser";
+
+const FireworksCanvas = dynamicImport(
+  () => import("@/components/FireworksCanvas"),
+  { ssr: false }
+);
+const WishCreator = dynamicImport(() => import("@/components/WishCreator"));
+const GlobalWave = dynamicImport(() => import("@/components/GlobalWave"));
+const NotificationManager = dynamicImport(
+  () => import("@/components/NotificationManager")
+);
 
 export const dynamic = "force-dynamic";
 
