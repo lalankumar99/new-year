@@ -16,14 +16,18 @@ import GlobalWave from "@/components/GlobalWave";
 import WishCreator from "@/components/WishCreator";
 import NotificationManager from "@/components/NotificationManager";
 import AboutAuthor from "@/components/AboutAuthor";
+import { NewYearDayBlast } from "@/components/LateOpenTeaser";
 
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   const state = getYearState();
 
+  const isGrandNewYearDay =
+    state.phase === "celebration" && state.facts.dayOfYear <= 2;
+
   const fireworksIntensity =
-    state.phase === "finale"
+    state.phase === "finale" || isGrandNewYearDay
       ? "finale"
       : state.phase === "celebration"
         ? "celebration"
@@ -159,15 +163,19 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Live Countdown + Progress */}
-          <div className="mt-10 sm:mt-12">
-            <CountdownTimer
-              targetYear={state.targetYear}
-              targetTimestamp={state.targetTimestamp}
-              percentComplete={state.facts.percentComplete}
-              currentYear={state.currentYear}
-            />
-          </div>
+          {/* 1-2 Jan Grand Hindi Celebration Blast OR Live IST Countdown */}
+          {isGrandNewYearDay ? (
+            <NewYearDayBlast year={state.displayYear} isCelebrationDay />
+          ) : (
+            <div className="mt-10 sm:mt-12">
+              <CountdownTimer
+                targetYear={state.targetYear}
+                targetTimestamp={state.targetTimestamp}
+                percentComplete={state.facts.percentComplete}
+                currentYear={state.currentYear}
+              />
+            </div>
+          )}
 
           <p className="mt-4 text-[11px] uppercase tracking-[0.22em] text-slate-400">
             Tip: Tap anywhere on screen for instant fireworks
