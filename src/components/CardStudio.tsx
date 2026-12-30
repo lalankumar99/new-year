@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Check,
+  Copy,
   Download,
   Frame,
   Image as ImageIcon,
@@ -34,6 +35,44 @@ const FRAME_STYLES: { id: PhotoFrameStyle; label: string }[] = [
   { id: "soft-card", label: "Soft Card" },
 ];
 
+const DEFAULT_STUDIO_URL = "https://happy-new-year-mu-ten.vercel.app/studio";
+
+function buildPosterShareCaption(
+  year: number,
+  headline: string,
+  senderName: string,
+  studioUrl: string
+): string {
+  const isHindi = /[\u0900-\u097F]/.test(`${headline} ${senderName}`);
+  const cleanSender = senderName.trim();
+
+  if (isHindi) {
+    const intro = cleanSender
+      ? `✨ ${cleanSender} की तरफ़ से नववर्ष ${year} की हार्दिक शुभकामनाएँ! ✨`
+      : `✨ नववर्ष ${year} की हार्दिक शुभकामनाएँ! ✨`;
+
+    return [
+      intro,
+      "",
+      `यह HD पोस्टर मैंने इस फ्री वेब ऐप से सिर्फ 10 सेकंड में बनाया है।`,
+      `आप भी अपनी फोटो और नाम के साथ अपना शानदार New Year ${year} पोस्टर ज़रूर ट्राई करें 👇`,
+      studioUrl,
+    ].join("\n");
+  }
+
+  const intro = cleanSender
+    ? `✨ Warm New Year ${year} wishes from ${cleanSender}! ✨`
+    : `✨ Happy New Year ${year}! ✨`;
+
+  return [
+    intro,
+    "",
+    `I created this HD New Year poster in seconds with this free web app.`,
+    `Try making yours with your photo & name here 👇`,
+    studioUrl,
+  ].join("\n");
+}
+
 export default function CardStudio({ year }: CardStudioProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -54,6 +93,7 @@ export default function CardStudio({ year }: CardStudioProps) {
 
   const [isRendering, setIsRendering] = useState<boolean>(false);
   const [shareFeedback, setShareFeedback] = useState<string>("");
+  const [copiedCaption, setCopiedCaption] = useState<boolean>(false);
 
   const activeTemplate =
     POSTER_TEMPLATES.find((t) => t.id === templateId) ?? POSTER_TEMPLATES[0];
@@ -122,6 +162,11 @@ export default function CardStudio({ year }: CardStudioProps) {
     showFrameBorder,
   ]);
 
+  const getStudioUrl = () =>
+    typeof window !== "undefined" && window.location.origin.startsWith("http")
+      ? `${window.location.origin}/studio`
+      : DEFAULT_STUDIO_URL;
+
   const handleSelectTemplate = (id: string) => {
     const found = POSTER_TEMPLATES.find((t) => t.id === id);
     if (!found) return;
@@ -159,43 +204,73 @@ export default function CardStudio({ year }: CardStudioProps) {
     exportPosterPng(canvas, `happy-new-year-${year}-${aspect}.png`);
   };
 
+  const handleCopyCaption = async () => {
+    const caption = buildPosterShareCaption(
+      year,
+      headline,
+      senderName,
+      getStudioUrl()
+    );
+    try {
+      await navigator.clipboard.writeText(caption);
+      setCopiedCaption(true);
+      window.setTimeout(() => setCopiedCaption(false), 2200);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
   const handleSharePoster = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    const shareCaption = buildPosterShareCaption(
+      year,
+      headline,
+      senderName,
+      getStudioUrl()
+    );
+
+    // Silent clipboard backup in case a messaging app strips text alongside file attachments
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareCaption).catch(() => {});
+    }
 
     try {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob((b) => resolve(b), "image/png", 1.0)
       );
-      if (!blob) {
-        handleDownload();
-        return;
-      }
 
-      const file = new File([blob], `happy-new-year-${year}-${aspect}.png`, {
-        type: "image/png",
-      });
-
-      if (
-        typeof navigator !== "undefined" &&
-        navigator.share &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          title: `Happy New Year ${year}`,
-          text: `${headline} — ${senderName || "Happy New Year"}`,
-          files: [file],
+      if (blob) {
+        const file = new File([blob], `happy-new-year-${year}-${aspect}.png`, {
+          type: "image/png",
         });
-        setShareFeedback("Shared!");
-      } else {
-        handleDownload();
-        setShareFeedback("HD PNG Saved!");
+
+        if (
+          typeof navigator !== "undefined" &&
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            title: `Happy New Year ${year} Poster`,
+            text: shareCaption,
+            files: [file],
+          });
+          setShareFeedback("Shared with Link!");
+          return;
+        }
       }
+
+      // Desktop / unsupported browser fallback: save HD PNG + open WhatsApp with caption & link
+      handleDownload();
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(shareCaption)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      setShareFeedback("PNG Saved + Link Ready!");
     } catch {
       // User cancelled share sheet
     } finally {
-      window.setTimeout(() => setShareFeedback(""), 2200);
+      window.setTimeout(() => setShareFeedback(""), 2400);
     }
   };
 
@@ -257,11 +332,32 @@ export default function CardStudio({ year }: CardStudioProps) {
               ) : (
                 <>
                   <Share2 className="h-4 w-4 text-amber-300" />
-                  <span>Share Poster</span>
+                  <span>Share Poster + Link</span>
                 </>
               )}
             </button>
           </div>
+
+          {/* Quick Copy Caption + App Link */}
+          <button
+            type="button"
+            onClick={handleCopyCaption}
+            className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-amber-200 transition"
+          >
+            {copiedCaption ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="text-emerald-300">
+                  Caption + App Link Copied!
+                </span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5 text-amber-300" />
+                <span>Copy Share Caption &amp; App Link</span>
+              </>
+            )}
+          </button>
         </div>
 
         <p className="mt-3 text-center text-xs text-slate-400">
