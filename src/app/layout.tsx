@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Plus_Jakarta_Sans, Noto_Sans_Devanagari } from "next/font/google";
 import { getThemeCssVars, getYearState } from "@/lib/yearEngine";
 import SoundToggle from "@/components/SoundToggle";
+import InstallAppPrompt from "@/components/InstallAppPrompt";
 import "./globals.css";
 import "@/styles/festive.css";
 
@@ -56,9 +57,19 @@ export async function generateMetadata(): Promise<Metadata> {
     description: state.seoDescription,
     manifest: "/manifest.json",
     icons: {
-      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-      shortcut: ["/icon.svg"],
-      apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      icon: [
+        { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+        { url: "/icon.svg", type: "image/svg+xml" },
+      ],
+      shortcut: ["/icons/icon-192.png"],
+      apple: [
+        {
+          url: "/icons/apple-touch-icon.png",
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ],
     },
     appleWebApp: {
       capable: true,
@@ -112,11 +123,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export async function generateViewport(): Promise<Viewport> {
-  const state = getYearState();
   return {
     themeColor: [
-      { media: "(prefers-color-scheme: dark)", color: state.theme.bg },
-      { media: "(prefers-color-scheme: light)", color: state.theme.bg },
+      { media: "(prefers-color-scheme: dark)", color: "#07080f" },
+      { media: "(prefers-color-scheme: light)", color: "#07080f" },
     ],
     colorScheme: "dark",
     width: "device-width",
@@ -171,7 +181,10 @@ export default function RootLayout({
           {children}
         </div>
 
-        {/* Global Floating Celebration Music Controller */}
+        {/* 1-Tap PWA Install Prompt (Bottom-Left) */}
+        <InstallAppPrompt />
+
+        {/* Global Floating Celebration Music Controller (Bottom-Right) */}
         <SoundToggle />
       </body>
     </html>
