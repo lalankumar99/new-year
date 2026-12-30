@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -36,6 +37,14 @@ const FRAME_STYLES: { id: PhotoFrameStyle; label: string }[] = [
 ];
 
 const DEFAULT_STUDIO_URL = "https://happy-new-year-mu-ten.vercel.app/studio";
+
+const LIMITS = {
+  senderName: 40,
+  tagline: 56,
+  recipientName: 48,
+  headline: 60,
+  body: 220,
+} as const;
 
 function buildPosterShareCaption(
   year: number,
@@ -580,32 +589,48 @@ export default function CardStudio({ year }: CardStudioProps) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              type="text"
-              maxLength={32}
-              value={senderName}
-              onChange={(e) => handleSenderChange(e.target.value)}
-              placeholder="Aapka Naam (e.g. Lalan Kumar)"
-              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-            />
-            <input
-              type="text"
-              maxLength={34}
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              placeholder="City / Tagline (Optional)"
-              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-            />
+            <div>
+              <input
+                type="text"
+                maxLength={LIMITS.senderName}
+                value={senderName}
+                onChange={(e) => handleSenderChange(e.target.value)}
+                placeholder="Aapka Naam (e.g. Lalan Kumar)"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+              />
+              <div className="mt-1 text-right text-[10px] text-slate-500 tabular-nums">
+                {senderName.length}/{LIMITS.senderName}
+              </div>
+            </div>
+
+            <div>
+              <input
+                type="text"
+                maxLength={LIMITS.tagline}
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
+                placeholder="City / Tagline (Optional)"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+              />
+              <div className="mt-1 text-right text-[10px] text-slate-500 tabular-nums">
+                {tagline.length}/{LIMITS.tagline}
+              </div>
+            </div>
           </div>
 
-          <input
-            type="text"
-            maxLength={28}
-            value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
-            placeholder="Kiske liye? (Optional — e.g. Dear Friends)"
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-          />
+          <div>
+            <input
+              type="text"
+              maxLength={LIMITS.recipientName}
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="Kiske liye? (Optional — e.g. Mere Sabhi Pyare Dosto Ke Liye)"
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+            />
+            <div className="mt-1 text-right text-[10px] text-slate-500 tabular-nums">
+              {recipientName.length}/{LIMITS.recipientName}
+            </div>
+          </div>
         </div>
 
         {/* 5. Quick Shayari Presets & Custom Text */}
@@ -631,23 +656,33 @@ export default function CardStudio({ year }: CardStudioProps) {
             ))}
           </div>
 
-          <input
-            type="text"
-            maxLength={46}
-            value={headline}
-            onChange={(e) => setHeadline(e.target.value)}
-            placeholder="Poster Headline..."
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-          />
+          <div>
+            <input
+              type="text"
+              maxLength={LIMITS.headline}
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              placeholder="Poster Headline..."
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+            />
+            <div className="mt-1 text-right text-[10px] text-slate-500 tabular-nums">
+              {headline.length}/{LIMITS.headline}
+            </div>
+          </div>
 
-          <textarea
-            rows={3}
-            maxLength={170}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Apni shayari ya greeting message likhein..."
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
-          />
+          <div>
+            <textarea
+              rows={3}
+              maxLength={LIMITS.body}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Apni shayari ya greeting message likhein..."
+              className="w-full rounded-xl border border-white/15 bg-black/30 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-brand-primary focus:outline-none"
+            />
+            <div className="mt-1 text-right text-[10px] text-slate-500 tabular-nums">
+              {body.length}/{LIMITS.body}
+            </div>
+          </div>
 
           {/* Subtle Editorial Border Toggle */}
           <label className="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-3.5 py-2.5 text-xs text-slate-300 cursor-pointer">
