@@ -22,12 +22,15 @@ const BLOCKED_PATH_PATTERNS = [
 
 const MAX_OG_QUERY_LENGTH = 2400;
 const MAX_GENERAL_QUERY_LENGTH = 3000;
+const MAX_WISHER_POST_BYTES = 2048;
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const isWishersPost =
+    pathname === "/api/wishers" && request.method === "POST";
 
   // 1. Block unexpected HTTP write/probe methods on read-only routes
-  if (!ALLOWED_METHODS.has(request.method)) {
+  if (!ALLOWED_METHODS.has(request.method) && !isWishersPost) {
     return new NextResponse("Method Not Allowed", {
       status: 405,
       headers: {
@@ -35,6 +38,17 @@ export function middleware(request: NextRequest) {
         "Cache-Control": "no-store",
       },
     });
+  }
+
+  // 1b. Guard /api/wishers POST against oversized payloads
+  if (isWishersPost) {
+    const contentLength = Number(request.headers.get("content-length") || "0");
+    if (contentLength > MAX_WISHER_POST_BYTES) {
+      return NextResponse.json(
+        { error: "Payload too large." },
+        { status: 413, headers: { "Cache-Control": "no-store" } }
+      );
+    }
   }
 
   // 2. Block common vulnerability scanner / exploit probes with custom 403 page
