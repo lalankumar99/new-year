@@ -57,6 +57,12 @@ interface WishItem {
   text: string;
 }
 
+interface RemoteWisher {
+  name: string;
+  to?: string;
+  istTime: string;
+}
+
 const ALL_WISHES: WishItem[] = [...wishesHi, ...wishesEn];
 
 const GROUP_PRESETS = [
@@ -72,6 +78,7 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     getSeasonGateStatus(new Date(), false)
   );
   const [chainEntries, setChainEntries] = useState<ChainEntry[]>([]);
+  const [globalCount, setGlobalCount] = useState<number>(0);
   const [isGroup, setIsGroup] = useState(false);
   const [fromName, setFromName] = useState("");
   const [toName, setToName] = useState("");
@@ -84,9 +91,11 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
   const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("https://happy-new-year-mu-ten.vercel.app");
 
-  // Auto-restore saved sender name, group roster, season gate & incoming First-Wisher chain
+  // Auto-restore saved sender name, group roster, season gate & global First-Wisher list
   useEffect(() => {
     setMounted(true);
+    let cancelled = false;
+
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
       const params = new URLSearchParams(window.location.search);
@@ -107,6 +116,39 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
 
     const savedRoster = getSavedGroupRoster();
     if (savedRoster) setMembersInput(savedRoster);
+
+    // Load global count & wishers from Upstash Redis
+    fetch(`/api/wishers?year=${year}`, { method: "GET", cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            totalCount?: number;
+            wishers?: RemoteWisher[];
+          } | null
+        ) => {
+          if (cancelled || !data?.ok) return;
+          if (typeof data.totalCount === "number") {
+            setGlobalCount(data.totalCount);
+          }
+          if (Array.isArray(data.wishers) && data.wishers.length > 0) {
+            const remoteChain: ChainEntry[] = data.wishers.map((w) => ({
+              name: w.name,
+              to: w.to || "Friends & Family",
+              time: w.istTime || "Just now",
+            }));
+            setChainEntries((prev) => (prev.length > 0 ? prev : remoteChain));
+          }
+        }
+      )
+      .catch(() => {
+        // Offline fallback handled cleanly
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [year]);
 
   const parsedMembers = useMemo(
@@ -175,16 +217,62 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     [origin, wishPayload]
   );
 
+  const saveWisherGlobally = (sender: string, target: string) => {
+    fetch("/api/wishers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        name: sender,
+        to: target,
+        year,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            totalCount?: number;
+            wishers?: RemoteWisher[];
+          } | null
+        ) => {
+          if (!data?.ok) return;
+          if (typeof data.totalCount === "number") {
+            setGlobalCount(data.totalCount);
+          }
+          if (Array.isArray(data.wishers) && data.wishers.length > 0) {
+            const remoteChain: ChainEntry[] = data.wishers.map((w) => ({
+              name: w.name,
+              to: w.to || "Friends & Family",
+              time: w.istTime || "Just now",
+            }));
+            setChainEntries(remoteChain);
+            saveLocalChain(year, remoteChain.slice(0, 30));
+          }
+        }
+      )
+      .catch(() => {
+        // Ignore network errors — local chain already saved
+      });
+  };
+
   const buildTrackedShareUrl = (): string => {
+    const targetLabel =
+      wishPayload.to || (wishPayload.isGroup ? "All Group Members" : "Friend");
+
     const updatedChain = appendToWishChain(
       chainEntries,
       wishPayload.from,
-      wishPayload.to || (wishPayload.isGroup ? "All Group Members" : "Friend")
+      targetLabel
     );
     setChainEntries(updatedChain);
     saveLocalChain(year, updatedChain);
 
-    const encodedChain = encodeWishChain(updatedChain);
+    // Save to Upstash Redis so every device sees this wisher live
+    saveWisherGlobally(wishPayload.from, targetLabel);
+
+    const encodedChain = encodeWishChain(updatedChain.slice(0, 15));
     const sentEpochMins = Math.floor(Date.now() / 60_000);
     return `${shortPreviewUrl}?chain=${encodedChain}&ts=${sentEpochMins}`;
   };
@@ -253,6 +341,8 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
     );
   }
 
+  const displayRaceCount = Math.max(globalCount, chainEntries.length);
+
   return (
     <section className="w-full max-w-4xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -265,8 +355,8 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-200">
           <Trophy className="h-3.5 w-3.5" />
-          {chainEntries.length > 0
-            ? `Join #${chainEntries.length + 1} in First-Wisher Race`
+          {displayRaceCount > 0
+            ? `Join #${displayRaceCount + 1} in First-Wisher Race`
             : `Be #1 First Wisher • 1 Jan तक Live`}
         </span>
       </div>
@@ -637,16 +727,14 @@ export default function WishCreator({ year, defaultThemeId }: WishCreatorProps) 
         </div>
       </div>
 
-      {/* Live First-Wisher Chain Board below creator (when active) */}
-      {chainEntries.length > 0 && (
-        <FirstWisherBoard
-          year={year}
-          initialChain={chainEntries}
-          showJoinButton={false}
-          primaryColor={activeTheme.primary}
-          accentColor={activeTheme.accent}
-        />
-      )}
+      {/* Live Global First-Wisher Board (visible across all devices) */}
+      <FirstWisherBoard
+        year={year}
+        initialChain={chainEntries}
+        showJoinButton={false}
+        primaryColor={activeTheme.primary}
+        accentColor={activeTheme.accent}
+      />
     </section>
   );
 }
