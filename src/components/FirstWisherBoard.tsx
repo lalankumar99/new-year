@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,7 +12,6 @@ import {
   Trophy,
 } from "lucide-react";
 import {
-  encodeWishChain,
   getLocalChain,
   getSeasonGateStatus,
   saveLocalChain,
@@ -148,11 +147,6 @@ export default function FirstWisherBoard({
     };
   }, [initialChain, year]);
 
-  const joinHref = useMemo(() => {
-    if (entries.length === 0) return "/#create-wish";
-    return `/?chain=${encodeWishChain(entries.slice(0, 15))}#create-wish`;
-  }, [entries]);
-
   if (!mounted) return null;
 
   // 2 Jan - 30 Nov (LATE) OR 1 Dec - 21 Dec (WAIT) => Hide leaderboard & show Season Lock Card
@@ -279,7 +273,7 @@ export default function FirstWisherBoard({
         {showJoinButton && (
           <div className="mt-4 pt-3 border-t border-white/10 text-center">
             <Link
-              href={joinHref}
+              href="/#create-wish"
               className="btn-premium w-full rounded-2xl py-3 px-4 text-xs sm:text-sm inline-flex items-center justify-center gap-2"
             >
               <Send className="h-3.5 w-3.5" />
